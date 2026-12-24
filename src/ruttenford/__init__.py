@@ -1,10 +1,10 @@
 """Collect many responses to the same prompt and measure what repeats and what goes wrong.
 
-import ruttenford as hf
+import ruttenford as rf
 
-samples = hf.from_texts(answers, expect="40")
-report = hf.analyze(samples, [hf.Extractor("answer", "regex", r"(\\d+)$", normalize="number")])
-print(hf.terminal(report))
+samples = rf.from_texts(answers, expect="40")
+report = rf.analyze(samples, [rf.Extractor("answer", "regex", r"(\\d+)$", normalize="number")])
+print(rf.terminal(report))
 """
 
 from ._version import __version__

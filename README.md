@@ -124,6 +124,10 @@ to its own provider, and never appears in the results or the report.
 A response with no readable answer stays in the count as refused, empty, cut off or wrong format. It is never
 dropped, and it is never called an error.
 
+With `normalize = "number"`, "$1,200 per month" and "1200" are the same answer. "3 million" and "6 to 8" stay as text. When
+answers marked wrong contain the accepted one, the report says so, because the reading is a more likely culprit than the
+model.
+
 To judge answers, give `expect` (one accepted answer or a list) or `verify` (`"regex:..."`, or
 `"python:mine.py:is_right"` for a function that receives the answer and the text).
 
@@ -140,14 +144,14 @@ ruttenford report responses.jsonl --extract 'answer=regex:Answer: (.+)' --json e
 ```python
 from pathlib import Path
 
-import ruttenford as hf
+import ruttenford as rf
 
-samples = hf.from_texts(answers, prompt="farm", model="mine", expect="40")  # any list of strings
-report = hf.analyze(samples, [hf.Extractor("answer", "regex", r"(\d+)\D*$", normalize="number")])
+samples = rf.from_texts(answers, prompt="farm", model="mine", expect="40")  # any list of strings
+report = rf.analyze(samples, [rf.Extractor("answer", "regex", r"(\d+)\D*$", normalize="number")])
 
-print(hf.terminal(report))
-Path("report.html").write_text(hf.html(report), encoding="utf-8")
-Path("numbers.csv").write_text(hf.csv_text(report), encoding="utf-8")  # one row per group, for pandas or R
+print(rf.terminal(report))
+Path("report.html").write_text(rf.html(report), encoding="utf-8")
+Path("numbers.csv").write_text(rf.csv_text(report), encoding="utf-8")  # one row per group, for pandas or R
 ```
 
 `report` is a plain dictionary with every number. The intervals are ordinary functions in `ruttenford.stats`.
@@ -238,8 +242,9 @@ prompt set, want a large sample of each, and need to know which answers and whic
   for matching responses and for differences were checked by simulation. [Methods](docs/methods.md) says which is which.
 - **Patterns are about wording,** with word lists for English, Portuguese, Spanish, French and German. Languages written
   without spaces are not split into words.
-- **Collection has only run against a fake server.** The request formats follow the public documentation, and no paid
-  call was made to test them. Try a small `samples` first.
+- **Collection was tried on one real API.** On December 23, 2026 it collected 540 replies from two OpenAI models for 7 cents,
+  with no failures. Anthropic and the other providers follow their public documentation and have only run against a fake
+  server. Try a small `samples` first.
 - **The report contains every response.** Do not share the HTML file if the responses are private.
 
 ## Contributing and citing
