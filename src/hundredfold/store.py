@@ -1,0 +1,251 @@
+"""Responses on disk: one JSON object per line, appended as each call finishes."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterable, Iterator
+from dataclasses import asdict, dataclass, field, fields
+from pathlib import Path
+from typing import Any
+
+# Stop reasons, as the APIs and Inspect spell them.
+TRUNCATED = {"length", "max_tokens", "model_context_window_exceeded", "model_length"}
+REFUSED = {"refusal", "content_filter"}
+
+
+class DataError(Exception):
+    """The input file or configuration cannot be used as it is. The message is for the user."""
+
+
+@dataclass
+class Sample:
+    """One request and what came back. A failed request is kept too, with `status` "error"."""
+
+    prompt_id: str
+    model_id: str
+    index: int
+    status: str = "ok"
+    text: str = ""
+    prompt: str | None = None
+    system: str | None = None
+    expect: list[str] = field(default_factory=list)
+    """Accepted answers, when the prompt has a known one."""
+    model_requested: str | None = None
+    model_returned: str | None = None
+    params: dict[str, Any] = field(default_factory=dict)
+    at: str | None = None
+    stop_reason: str | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    cost_usd: float | None = None
+    """Everything this row may have cost, including attempts that timed out and may have been billed."""
+    attempts: int = 1
+    error: str | None = None
+    config: str | None = None
+    """Fingerprint of the prompt, model and parameters. Resuming refuses to mix two of them."""
+
+    @property
+    def group(self) -> tuple[str, str]:
+        return self.prompt_id, self.model_id
+
+    @property
+    def key(self) -> tuple[str, str, int]:
+        return self.prompt_id, self.model_id, self.index
+
+    def to_json(self) -> str:
+        row = {k: v for k, v in asdict(self).items() if v is not None and v != {} and v != []}
+        return json.dumps(row, ensure_ascii=False)
+
+
+_FIELDS = {f.name for f in fields(Sample)}
+
+
+def read_rows(path: Path) -> Iterator[tuple[int, dict[str, Any]]]:
+    """Yield (line number, object). A cut-off last line, left by a crash, is skipped."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        raise DataError(f"{path}: no such file") from None
+    except UnicodeDecodeError as e:
+        raise DataError(f"{path}: not UTF-8 text ({e.reason})") from None
+    lines, complete = text.split("\n"), text.endswith("\n")
+    while lines and not lines[-1].strip():
+        lines.pop()
+    for number, line in enumerate(lines, 1):
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError as e:
+            if number == len(lines) and not complete:
+                return
+            raise DataError(f"{path}:{number}: not valid JSON ({e.msg})") from None
+        if not isinstance(row, dict):
+            raise DataError(f"{path}:{number}: expected a JSON object")
+        yield number, row
+
+
+def load(path: Path) -> list[Sample]:
+    """Read a hundredfold file. One row per key: a success replaces an earlier error."""
+    kept: dict[tuple[str, str, int], Sample] = {}
+    for number, row in read_rows(path):
+        missing = {"prompt_id", "model_id", "index"} - row.keys()
+        if missing:
+            raise DataError(
+                f"{path}:{number}: missing {', '.join(sorted(missing))}. "
+                "If this file came from another tool, run `hundredfold import` on it first."
+            )
+        sample = Sample(**{k: v for k, v in row.items() if k in _FIELDS})
+        old = kept.get(sample.key)
+        if old is None or old.status != "ok":
+            kept[sample.key] = sample
+    return list(kept.values())
+
+
+def spent(path: Path) -> float:
+    """Dollars recorded in the file, over every row, including failures."""
+    return sum(float(row.get("cost_usd") or 0) for _, row in read_rows(path)) if path.exists() else 0.0
+
+
+class Appender:
+    """Appends rows and flushes each one, so a crash loses only the calls in flight."""
+
+    def __init__(self, path: Path) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists():
+            _drop_torn_tail(path)
+        self._file = path.open("a", encoding="utf-8")
+
+    def write(self, sample: Sample) -> None:
+        self._file.write(sample.to_json() + "\n")
+        self._file.flush()
+
+    def close(self) -> None:
+        self._file.close()
+
+
+def _drop_torn_tail(path: Path) -> None:
+    """Repair a file whose last write was cut off. A complete last line only gains its newline."""
+    data = path.read_bytes()
+    if not data or data.endswith(b"\n"):
+        return
+    start = data.rfind(b"\n") + 1
+    try:
+        json.loads(data[start:])
+    except ValueError:
+        with path.open("r+b") as f:
+            f.truncate(start)
+    else:
+        with path.open("ab") as f:
+            f.write(b"\n")
+
+
+def _dig(row: Any, dotted: str) -> Any:
+    for part in dotted.split("."):
+        if isinstance(row, dict) and part in row:
+            row = row[part]
+        elif isinstance(row, list) and part.isdigit() and int(part) < len(row):
+            row = row[int(part)]
+        else:
+            return None
+    return row
+
+
+def import_jsonl(
+    path: Path,
+    text: str = "text",
+    model: str | None = None,
+    prompt: str | None = None,
+    expect: str | None = None,
+    stop: str | None = None,
+) -> list[Sample]:
+    """Any JSONL with one response per row. The other arguments are dotted field paths."""
+    out: list[Sample] = []
+    for number, row in read_rows(path):
+        value = _dig(row, text)
+        if value is not None and not isinstance(value, str):
+            raise DataError(f"{path}:{number}: field {text!r} is not a string")
+        if value is None and text.split(".")[0] not in row:
+            raise DataError(f"{path}:{number}: no field {text!r}. Fields here: {', '.join(row)}")
+        names = []
+        for option, dotted in (("--model-field", model), ("--prompt-field", prompt)):
+            name = _dig(row, dotted) if dotted else None
+            if dotted and name is None:
+                raise DataError(f"{path}:{number}: no field {dotted!r} (from {option})")
+            names.append(None if name is None else str(name))
+        out.append(
+            Sample(
+                prompt_id=names[1] or "prompt",
+                model_id=names[0] or "model",
+                index=0,
+                text=value or "",
+                model_requested=names[0],
+                expect=as_expected(_dig(row, expect)) if expect else [],
+                stop_reason=str(_dig(row, stop)) if stop and _dig(row, stop) is not None else None,
+            )
+        )
+    return _number(out)
+
+
+def as_expected(value: Any) -> list[str]:
+    """One accepted answer or several, as text."""
+    if value is None:
+        return []
+    items = value if isinstance(value, list) else [value]
+    return [i if isinstance(i, str) else json.dumps(i, ensure_ascii=False) for i in items]
+
+
+def import_inspect(path: Path) -> list[Sample]:
+    """An Inspect eval log in JSON format. Each epoch of a sample is one response."""
+    try:
+        log = json.loads(path.read_text(encoding="utf-8"))
+        model = log["eval"]["model"]
+        rows = log.get("samples") or []
+    except (ValueError, KeyError, TypeError):
+        raise DataError(
+            f"{path}: not an Inspect JSON log. For .eval files run `inspect log convert --to json` first."
+        ) from None
+    out = []
+    for row in rows:
+        output = row.get("output") or {}
+        choices = output.get("choices") or [{}]
+        usage = output.get("usage") or {}
+        failure = row.get("error")
+        out.append(
+            Sample(
+                prompt_id=str(row["id"]),
+                model_id=model,
+                index=0,
+                status="error" if failure else "ok",
+                error=str(failure.get("message", failure))[:300] if isinstance(failure, dict) else None,
+                text=output.get("completion") or "",
+                prompt=row["input"] if isinstance(row.get("input"), str) else None,
+                expect=as_expected(row.get("target") or None),
+                model_requested=model,
+                model_returned=output.get("model"),
+                stop_reason=choices[0].get("stop_reason"),
+                input_tokens=usage.get("input_tokens"),
+                output_tokens=usage.get("output_tokens"),
+            )
+        )
+    return _number(out)
+
+
+def _number(samples: Iterable[Sample]) -> list[Sample]:
+    seen: dict[tuple[str, str], int] = {}
+    out = []
+    for s in samples:
+        s.index = seen.get(s.group, 0)
+        seen[s.group] = s.index + 1
+        out.append(s)
+    return out
+
+
+def write_new(path: Path, samples: Iterable[Sample]) -> None:
+    """Write a new file. Never overwrites, because the target may hold paid responses."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with path.open("x", encoding="utf-8") as f:
+            f.writelines(s.to_json() + "\n" for s in samples)
+    except FileExistsError:
+        raise DataError(f"{path} already exists. Choose another output file.") from None

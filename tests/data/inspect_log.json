@@ -1,0 +1,1078 @@
+{
+ "version": 2,
+ "status": "success",
+ "eval": {
+  "model": "mockllm/model",
+  "task": "task"
+ },
+ "samples": [
+  {
+   "id": "a",
+   "epoch": 1,
+   "input": "Name a city",
+   "target": "City",
+   "messages": [
+    {
+     "id": "iyYFKVxJ7myHigTZEymQG6",
+     "content": "Name a city",
+     "source": "input",
+     "role": "user"
+    },
+    {
+     "id": "RjF7ToMAvhSEEmwA9F3Up5",
+     "content": "City 0",
+     "source": "generate",
+     "role": "assistant",
+     "model": "mockllm/model"
+    }
+   ],
+   "output": {
+    "model": "mockllm/model",
+    "choices": [
+     {
+      "message": {
+       "id": "RjF7ToMAvhSEEmwA9F3Up5",
+       "content": "City 0",
+       "source": "generate",
+       "role": "assistant",
+       "model": "mockllm/model"
+      },
+      "stop_reason": "stop"
+     }
+    ],
+    "completion": "City 0",
+    "usage": {
+     "input_tokens": 3,
+     "output_tokens": 6,
+     "total_tokens": 9
+    },
+    "input_context_tokens": 3,
+    "time": 3.2507997499997145
+   },
+   "scores": {
+    "includes": {
+     "value": "C",
+     "answer": "city 0",
+     "explanation": "City 0",
+     "history": []
+    }
+   },
+   "metadata": {},
+   "store": {},
+   "model_usage": {
+    "mockllm/model": {
+     "input_tokens": 3,
+     "output_tokens": 6,
+     "total_tokens": 9
+    }
+   },
+   "role_usage": {},
+   "started_at": "2026-12-24T00:06:59.712814+00:00",
+   "completed_at": "2026-12-24T00:07:03.163686+00:00",
+   "total_time": 3.451,
+   "working_time": 3.447,
+   "uuid": "3wSe3HkgCrP2MumNF4wSik",
+   "error_retries": [],
+   "events_data": {
+    "messages": [
+     {
+      "id": "iyYFKVxJ7myHigTZEymQG6",
+      "content": "Name a city",
+      "source": "input",
+      "role": "user"
+     }
+    ],
+    "calls": [
+     {
+      "id": "iyYFKVxJ7myHigTZEymQG6",
+      "content": "Name a city",
+      "source": "input",
+      "metadata": null,
+      "role": "user",
+      "tool_call_id": null
+     }
+    ]
+   },
+   "turn_count": 1
+  },
+  {
+   "id": "b",
+   "epoch": 1,
+   "input": "Name a town",
+   "target": "City",
+   "messages": [
+    {
+     "id": "brUp8E7vNt99jANHYchUwE",
+     "content": "Name a town",
+     "source": "input",
+     "role": "user"
+    },
+    {
+     "id": "PFoUrSjnQk9PP5ChDrerQL",
+     "content": "City 1",
+     "source": "generate",
+     "role": "assistant",
+     "model": "mockllm/model"
+    }
+   ],
+   "output": {
+    "model": "mockllm/model",
+    "choices": [
+     {
+      "message": {
+       "id": "PFoUrSjnQk9PP5ChDrerQL",
+       "content": "City 1",
+       "source": "generate",
+       "role": "assistant",
+       "model": "mockllm/model"
+      },
+      "stop_reason": "stop"
+     }
+    ],
+    "completion": "City 1",
+    "usage": {
+     "input_tokens": 3,
+     "output_tokens": 6,
+     "total_tokens": 9
+    },
+    "input_context_tokens": 3,
+    "time": 9.10420003492618e-05
+   },
+   "scores": {
+    "includes": {
+     "value": "C",
+     "answer": "city 1",
+     "explanation": "City 1",
+     "history": []
+    }
+   },
+   "metadata": {},
+   "store": {},
+   "model_usage": {
+    "mockllm/model": {
+     "input_tokens": 3,
+     "output_tokens": 6,
+     "total_tokens": 9
+    }
+   },
+   "role_usage": {},
+   "started_at": "2026-12-24T00:06:59.713659+00:00",
+   "completed_at": "2026-12-24T00:07:03.164645+00:00",
+   "total_time": 3.451,
+   "working_time": 0.029,
+   "uuid": "BUi5tM4sqFFraisogziwPy",
+   "error_retries": [],
+   "events_data": {
+    "messages": [
+     {
+      "id": "brUp8E7vNt99jANHYchUwE",
+      "content": "Name a town",
+      "source": "input",
+      "role": "user"
+     }
+    ],
+    "calls": [
+     {
+      "id": "brUp8E7vNt99jANHYchUwE",
+      "content": "Name a town",
+      "source": "input",
+      "metadata": null,
+      "role": "user",
+      "tool_call_id": null
+     }
+    ]
+   },
+   "turn_count": 1
+  },
+  {
+   "id": "a",
+   "epoch": 2,
+   "input": "Name a city",
+   "target": "City",
+   "messages": [
+    {
+     "id": "NKeX9aFJPtWmnTBv2w4DML",
+     "content": "Name a city",
+     "source": "input",
+     "role": "user"
+    },
+    {
+     "id": "G4HKgMfDMDVbe98wQWrXJC",
+     "content": "City 2",
+     "source": "generate",
+     "role": "assistant",
+     "model": "mockllm/model"
+    }
+   ],
+   "output": {
+    "model": "mockllm/model",
+    "choices": [
+     {
+      "message": {
+       "id": "G4HKgMfDMDVbe98wQWrXJC",
+       "content": "City 2",
+       "source": "generate",
+       "role": "assistant",
+       "model": "mockllm/model"
+      },
+      "stop_reason": "stop"
+     }
+    ],
+    "completion": "City 2",
+    "usage": {
+     "input_tokens": 3,
+     "output_tokens": 6,
+     "total_tokens": 9
+    },
+    "input_context_tokens": 3,
+    "time": 4.774999979417771e-05
+   },
+   "scores": {
+    "includes": {
+     "value": "C",
+     "answer": "city 2",
+     "explanation": "City 2",
+     "history": []
+    }
+   },
+   "metadata": {},
+   "store": {},
+   "model_usage": {
+    "mockllm/model": {
+     "input_tokens": 3,
+     "output_tokens": 6,
+     "total_tokens": 9
+    }
+   },
+   "role_usage": {},
+   "started_at": "2026-12-24T00:06:59.714968+00:00",
+   "completed_at": "2026-12-24T00:07:03.165291+00:00",
+   "total_time": 3.45,
+   "working_time": 0.028,
+   "uuid": "PoZkJTAsyef5y8sh5EG4Ww",
+   "error_retries": [],
+   "events_data": {
+    "messages": [
+     {
+      "id": "NKeX9aFJPtWmnTBv2w4DML",
+      "content": "Name a city",
+      "source": "input",
+      "role": "user"
+     }
+    ],
+    "calls": [
+     {
+      "id": "NKeX9aFJPtWmnTBv2w4DML",
+      "content": "Name a city",
+      "source": "input",
+      "metadata": null,
+      "role": "user",
+      "tool_call_id": null
+     }
+    ]
+   },
+   "turn_count": 1
+  },
+  {
+   "id": "b",
+   "epoch": 2,
+   "input": "Name a town",
+   "target": "City",
+   "messages": [
+    {
+     "id": "4RtRi4T8bjRTXNJF73DAzC",
+     "content": "Name a town",
+     "source": "input",
+     "role": "user"
+    },
+    {
+     "id": "GBgUvHWFLnQqpAtSfFJ2Hv",
+     "content": "City 0",
+     "source": "generate",
+     "role": "assistant",
+     "model": "mockllm/model"
+    }
+   ],
+   "output": {
+    "model": "mockllm/model",
+    "choices": [
+     {
+      "message": {
+       "id": "GBgUvHWFLnQqpAtSfFJ2Hv",
+       "content": "City 0",
+       "source": "generate",
+       "role": "assistant",
+       "model": "mockllm/model"
+      },
+      "stop_reason": "stop"
+     }
+    ],
+    "completion": "City 0",
+    "usage": {
+     "input_tokens": 3,
+     "output_tokens": 6,
+     "total_tokens": 9
+    },
+    "input_context_tokens": 3,
+    "time": 4.579099913826212e-05
+   },
+   "scores": {
+    "includes": {
+     "value": "C",
+     "answer": "city 0",
+     "explanation": "City 0",
+     "history": []
+    }
+   },
+   "metadata": {},
+   "store": {},
+   "model_usage": {
+    "mockllm/model": {
+     "input_tokens": 3,
+     "output_tokens": 6,
+     "total_tokens": 9
+    }
+   },
+   "role_usage": {},
+   "started_at": "2026-12-24T00:06:59.715619+00:00",
+   "completed_at": "2026-12-24T00:07:03.165913+00:00",
+   "total_time": 3.45,
+   "working_time": 0.026,
+   "uuid": "54CoSTZfSS2oUeyihAN8Yi",
+   "error_retries": [],
+   "events_data": {
+    "messages": [
+     {
+      "id": "4RtRi4T8bjRTXNJF73DAzC",
+      "content": "Name a town",
+      "source": "input",
+      "role": "user"
+     }
+    ],
+    "calls": [
+     {
+      "id": "4RtRi4T8bjRTXNJF73DAzC",
+      "content": "Name a town",
+      "source": "input",
+      "metadata": null,
+      "role": "user",
+      "tool_call_id": null
+     }
+    ]
+   },
+   "turn_count": 1
+  },
+  {
+   "id": "a",
+   "epoch": 3,
+   "input": "Name a city",
+   "target": "City",
+   "messages": [
+    {
+     "id": "jkT2jx3wNB5XTFcjdCSoiV",
+     "content": "Name a city",
+     "source": "input",
+     "role": "user"
+    },
+    {
+     "id": "b7A87DwkSukbnVVyKJuYo4",
+     "content": "City 1",
+     "source": "generate",
+     "role": "assistant",
+     "model": "mockllm/model"
+    }
+   ],
+   "output": {
+    "model": "mockllm/model",
+    "choices": [
+     {
+      "message": {
+       "id": "b7A87DwkSukbnVVyKJuYo4",
+       "content": "City 1",
+       "source": "generate",
+       "role": "assistant",
+       "model": "mockllm/model"
+      },
+      "stop_reason": "stop"
+     }
+    ],
+    "completion": "City 1",
+    "usage": {
+     "input_tokens": 3,
+     "output_tokens": 6,
+     "total_tokens": 9
+    },
+    "input_context_tokens": 3,
+    "time": 5.2040999435121194e-05
+   },
+   "scores": {
+    "includes": {
+     "value": "C",
+     "answer": "city 1",
+     "explanation": "City 1",
+     "history": []
+    }
+   },
+   "metadata": {},
+   "store": {},
+   "model_usage": {
+    "mockllm/model": {
+     "input_tokens": 3,
+     "output_tokens": 6,
+     "total_tokens": 9
+    }
+   },
+   "role_usage": {},
+   "started_at": "2026-12-24T00:06:59.716267+00:00",
+   "completed_at": "2026-12-24T00:07:03.166435+00:00",
+   "total_time": 3.45,
+   "working_time": 0.026,
+   "uuid": "UoF6nmBRQzNYS4GpkC96os",
+   "error_retries": [],
+   "events_data": {
+    "messages": [
+     {
+      "id": "jkT2jx3wNB5XTFcjdCSoiV",
+      "content": "Name a city",
+      "source": "input",
+      "role": "user"
+     }
+    ],
+    "calls": [
+     {
+      "id": "jkT2jx3wNB5XTFcjdCSoiV",
+      "content": "Name a city",
+      "source": "input",
+      "metadata": null,
+      "role": "user",
+      "tool_call_id": null
+     }
+    ]
+   },
+   "turn_count": 1
+  },
+  {
+   "id": "b",
+   "epoch": 3,
+   "input": "Name a town",
+   "target": "City",
+   "messages": [
+    {
+     "id": "Wht54KRMFQh66SHRPKLx4J",
+     "content": "Name a town",
+     "source": "input",
+     "role": "user"
+    },
+    {
+     "id": "jNeCskHQGYxVVQGbXsGH97",
+     "content": "City 2",
+     "source": "generate",
+     "role": "assistant",
+     "model": "mockllm/model"
+    }
+   ],
+   "output": {
+    "model": "mockllm/model",
+    "choices": [
+     {
+      "message": {
+       "id": "jNeCskHQGYxVVQGbXsGH97",
+       "content": "City 2",
+       "source": "generate",
+       "role": "assistant",
+       "model": "mockllm/model"
+      },
+      "stop_reason": "stop"
+     }
+    ],
+    "completion": "City 2",
+    "usage": {
+     "input_tokens": 3,
+     "output_tokens": 6,
+     "total_tokens": 9
+    },
+    "input_context_tokens": 3,
+    "time": 4.387499939184636e-05
+   },
+   "scores": {
+    "includes": {
+     "value": "C",
+     "answer": "city 2",
+     "explanation": "City 2",
+     "history": []
+    }
+   },
+   "metadata": {},
+   "store": {},
+   "model_usage": {
+    "mockllm/model": {
+     "input_tokens": 3,
+     "output_tokens": 6,
+     "total_tokens": 9
+    }
+   },
+   "role_usage": {},
+   "started_at": "2026-12-24T00:06:59.716847+00:00",
+   "completed_at": "2026-12-24T00:07:03.166973+00:00",
+   "total_time": 3.45,
+   "working_time": 0.024,
+   "uuid": "Pvg9tCwohJ7svvHhU7ZZoQ",
+   "error_retries": [],
+   "events_data": {
+    "messages": [
+     {
+      "id": "Wht54KRMFQh66SHRPKLx4J",
+      "content": "Name a town",
+      "source": "input",
+      "role": "user"
+     }
+    ],
+    "calls": [
+     {
+      "id": "Wht54KRMFQh66SHRPKLx4J",
+      "content": "Name a town",
+      "source": "input",
+      "metadata": null,
+      "role": "user",
+      "tool_call_id": null
+     }
+    ]
+   },
+   "turn_count": 1
+  },
+  {
+   "id": "a",
+   "epoch": 4,
+   "input": "Name a city",
+   "target": "City",
+   "messages": [
+    {
+     "id": "Uvsq5E3o2946MHHG3FCCHc",
+     "content": "Name a city",
+     "source": "input",
+     "role": "user"
+    },
+    {
+     "id": "CBUNrLF4jqbADGcw8X7g6u",
+     "content": "City 0",
+     "source": "generate",
+     "role": "assistant",
+     "model": "mockllm/model"
+    }
+   ],
+   "output": {
+    "model": "mockllm/model",
+    "choices": [
+     {
+      "message": {
+       "id": "CBUNrLF4jqbADGcw8X7g6u",
+       "content": "City 0",
+       "source": "generate",
+       "role": "assistant",
+       "model": "mockllm/model"
+      },
+      "stop_reason": "stop"
+     }
+    ],
+    "completion": "City 0",
+    "usage": {
+     "input_tokens": 3,
+     "output_tokens": 6,
+     "total_tokens": 9
+    },
+    "input_context_tokens": 3,
+    "time": 4.533399987849407e-05
+   },
+   "scores": {
+    "includes": {
+     "value": "C",
+     "answer": "city 0",
+     "explanation": "City 0",
+     "history": []
+    }
+   },
+   "metadata": {},
+   "store": {},
+   "model_usage": {
+    "mockllm/model": {
+     "input_tokens": 3,
+     "output_tokens": 6,
+     "total_tokens": 9
+    }
+   },
+   "role_usage": {},
+   "started_at": "2026-12-24T00:06:59.717484+00:00",
+   "completed_at": "2026-12-24T00:07:03.167507+00:00",
+   "total_time": 3.45,
+   "working_time": 0.024,
+   "uuid": "6Ker7xHWgg4r7d7CA7vhdi",
+   "error_retries": [],
+   "events_data": {
+    "messages": [
+     {
+      "id": "Uvsq5E3o2946MHHG3FCCHc",
+      "content": "Name a city",
+      "source": "input",
+      "role": "user"
+     }
+    ],
+    "calls": [
+     {
+      "id": "Uvsq5E3o2946MHHG3FCCHc",
+      "content": "Name a city",
+      "source": "input",
+      "metadata": null,
+      "role": "user",
+      "tool_call_id": null
+     }
+    ]
+   },
+   "turn_count": 1
+  },
+  {
+   "id": "b",
+   "epoch": 4,
+   "input": "Name a town",
+   "target": "City",
+   "messages": [
+    {
+     "id": "nbDqAsgLAqszVteyfoLd5m",
+     "content": "Name a town",
+     "source": "input",
+     "role": "user"
+    },
+    {
+     "id": "kkEyz5H5RqCLcWBWKhydWE",
+     "content": "City 1",
+     "source": "generate",
+     "role": "assistant",
+     "model": "mockllm/model"
+    }
+   ],
+   "output": {
+    "model": "mockllm/model",
+    "choices": [
+     {
+      "message": {
+       "id": "kkEyz5H5RqCLcWBWKhydWE",
+       "content": "City 1",
+       "source": "generate",
+       "role": "assistant",
+       "model": "mockllm/model"
+      },
+      "stop_reason": "stop"
+     }
+    ],
+    "completion": "City 1",
+    "usage": {
+     "input_tokens": 3,
+     "output_tokens": 6,
+     "total_tokens": 9
+    },
+    "input_context_tokens": 3,
+    "time": 4.054100099892821e-05
+   },
+   "scores": {
+    "includes": {
+     "value": "C",
+     "answer": "city 1",
+     "explanation": "City 1",
+     "history": []
+    }
+   },
+   "metadata": {},
+   "store": {},
+   "model_usage": {
+    "mockllm/model": {
+     "input_tokens": 3,
+     "output_tokens": 6,
+     "total_tokens": 9
+    }
+   },
+   "role_usage": {},
+   "started_at": "2026-12-24T00:06:59.718058+00:00",
+   "completed_at": "2026-12-24T00:07:03.167993+00:00",
+   "total_time": 3.45,
+   "working_time": 0.023,
+   "uuid": "8nmkE5J9wXEghBP7x7JKvv",
+   "error_retries": [],
+   "events_data": {
+    "messages": [
+     {
+      "id": "nbDqAsgLAqszVteyfoLd5m",
+      "content": "Name a town",
+      "source": "input",
+      "role": "user"
+     }
+    ],
+    "calls": [
+     {
+      "id": "nbDqAsgLAqszVteyfoLd5m",
+      "content": "Name a town",
+      "source": "input",
+      "metadata": null,
+      "role": "user",
+      "tool_call_id": null
+     }
+    ]
+   },
+   "turn_count": 1
+  },
+  {
+   "id": "a",
+   "epoch": 5,
+   "input": "Name a city",
+   "target": "City",
+   "messages": [
+    {
+     "id": "iEFQrAeiudSSgy7q8ERzRs",
+     "content": "Name a city",
+     "source": "input",
+     "role": "user"
+    },
+    {
+     "id": "KA3FLMuAJkwQd4wXrte3Nf",
+     "content": "City 2",
+     "source": "generate",
+     "role": "assistant",
+     "model": "mockllm/model"
+    }
+   ],
+   "output": {
+    "model": "mockllm/model",
+    "choices": [
+     {
+      "message": {
+       "id": "KA3FLMuAJkwQd4wXrte3Nf",
+       "content": "City 2",
+       "source": "generate",
+       "role": "assistant",
+       "model": "mockllm/model"
+      },
+      "stop_reason": "stop"
+     }
+    ],
+    "completion": "City 2",
+    "usage": {
+     "input_tokens": 3,
+     "output_tokens": 6,
+     "total_tokens": 9
+    },
+    "input_context_tokens": 3,
+    "time": 3.9832999391364865e-05
+   },
+   "scores": {
+    "includes": {
+     "value": "C",
+     "answer": "city 2",
+     "explanation": "City 2",
+     "history": []
+    }
+   },
+   "metadata": {},
+   "store": {},
+   "model_usage": {
+    "mockllm/model": {
+     "input_tokens": 3,
+     "output_tokens": 6,
+     "total_tokens": 9
+    }
+   },
+   "role_usage": {},
+   "started_at": "2026-12-24T00:06:59.718669+00:00",
+   "completed_at": "2026-12-24T00:07:03.168641+00:00",
+   "total_time": 3.45,
+   "working_time": 0.022,
+   "uuid": "g5yLt5tJMU34KkcvmB7Bi6",
+   "error_retries": [],
+   "events_data": {
+    "messages": [
+     {
+      "id": "iEFQrAeiudSSgy7q8ERzRs",
+      "content": "Name a city",
+      "source": "input",
+      "role": "user"
+     }
+    ],
+    "calls": [
+     {
+      "id": "iEFQrAeiudSSgy7q8ERzRs",
+      "content": "Name a city",
+      "source": "input",
+      "metadata": null,
+      "role": "user",
+      "tool_call_id": null
+     }
+    ]
+   },
+   "turn_count": 1
+  },
+  {
+   "id": "b",
+   "epoch": 5,
+   "input": "Name a town",
+   "target": "City",
+   "messages": [
+    {
+     "id": "CV6u8ZdKNEKT9SrBAddcx3",
+     "content": "Name a town",
+     "source": "input",
+     "role": "user"
+    },
+    {
+     "id": "YVF59EBVaS3iTWMkAp9jVD",
+     "content": "City 0",
+     "source": "generate",
+     "role": "assistant",
+     "model": "mockllm/model"
+    }
+   ],
+   "output": {
+    "model": "mockllm/model",
+    "choices": [
+     {
+      "message": {
+       "id": "YVF59EBVaS3iTWMkAp9jVD",
+       "content": "City 0",
+       "source": "generate",
+       "role": "assistant",
+       "model": "mockllm/model"
+      },
+      "stop_reason": "stop"
+     }
+    ],
+    "completion": "City 0",
+    "usage": {
+     "input_tokens": 3,
+     "output_tokens": 6,
+     "total_tokens": 9
+    },
+    "input_context_tokens": 3,
+    "time": 4.0041000829660334e-05
+   },
+   "scores": {
+    "includes": {
+     "value": "C",
+     "answer": "city 0",
+     "explanation": "City 0",
+     "history": []
+    }
+   },
+   "metadata": {},
+   "store": {},
+   "model_usage": {
+    "mockllm/model": {
+     "input_tokens": 3,
+     "output_tokens": 6,
+     "total_tokens": 9
+    }
+   },
+   "role_usage": {},
+   "started_at": "2026-12-24T00:06:59.719246+00:00",
+   "completed_at": "2026-12-24T00:07:03.169147+00:00",
+   "total_time": 3.45,
+   "working_time": 0.021,
+   "uuid": "9Ph7brYqrAcR4n92CvZzTu",
+   "error_retries": [],
+   "events_data": {
+    "messages": [
+     {
+      "id": "CV6u8ZdKNEKT9SrBAddcx3",
+      "content": "Name a town",
+      "source": "input",
+      "role": "user"
+     }
+    ],
+    "calls": [
+     {
+      "id": "CV6u8ZdKNEKT9SrBAddcx3",
+      "content": "Name a town",
+      "source": "input",
+      "metadata": null,
+      "role": "user",
+      "tool_call_id": null
+     }
+    ]
+   },
+   "turn_count": 1
+  },
+  {
+   "id": "a",
+   "epoch": 6,
+   "input": "Name a city",
+   "target": "City",
+   "messages": [
+    {
+     "id": "Hd5CeauzGWYTS5YkSFHJE9",
+     "content": "Name a city",
+     "source": "input",
+     "role": "user"
+    },
+    {
+     "id": "SGHnka52mVUArn2DSoHfRm",
+     "content": "City 1",
+     "source": "generate",
+     "role": "assistant",
+     "model": "mockllm/model"
+    }
+   ],
+   "output": {
+    "model": "mockllm/model",
+    "choices": [
+     {
+      "message": {
+       "id": "SGHnka52mVUArn2DSoHfRm",
+       "content": "City 1",
+       "source": "generate",
+       "role": "assistant",
+       "model": "mockllm/model"
+      },
+      "stop_reason": "stop"
+     }
+    ],
+    "completion": "City 1",
+    "usage": {
+     "input_tokens": 3,
+     "output_tokens": 6,
+     "total_tokens": 9
+    },
+    "input_context_tokens": 3,
+    "time": 4.145800085098017e-05
+   },
+   "scores": {
+    "includes": {
+     "value": "C",
+     "answer": "city 1",
+     "explanation": "City 1",
+     "history": []
+    }
+   },
+   "metadata": {},
+   "store": {},
+   "model_usage": {
+    "mockllm/model": {
+     "input_tokens": 3,
+     "output_tokens": 6,
+     "total_tokens": 9
+    }
+   },
+   "role_usage": {},
+   "started_at": "2026-12-24T00:06:59.719805+00:00",
+   "completed_at": "2026-12-24T00:07:03.169633+00:00",
+   "total_time": 3.45,
+   "working_time": 0.02,
+   "uuid": "TF6wWZ2wq5NZLx9HE7x9CE",
+   "error_retries": [],
+   "events_data": {
+    "messages": [
+     {
+      "id": "Hd5CeauzGWYTS5YkSFHJE9",
+      "content": "Name a city",
+      "source": "input",
+      "role": "user"
+     }
+    ],
+    "calls": [
+     {
+      "id": "Hd5CeauzGWYTS5YkSFHJE9",
+      "content": "Name a city",
+      "source": "input",
+      "metadata": null,
+      "role": "user",
+      "tool_call_id": null
+     }
+    ]
+   },
+   "turn_count": 1
+  },
+  {
+   "id": "b",
+   "epoch": 6,
+   "input": "Name a town",
+   "target": "City",
+   "messages": [
+    {
+     "id": "MnTeTzCEXFY2NEtUz7vGLh",
+     "content": "Name a town",
+     "source": "input",
+     "role": "user"
+    },
+    {
+     "id": "PJyqp5hAhxG8jJAvUk36py",
+     "content": "City 2",
+     "source": "generate",
+     "role": "assistant",
+     "model": "mockllm/model"
+    }
+   ],
+   "output": {
+    "model": "mockllm/model",
+    "choices": [
+     {
+      "message": {
+       "id": "PJyqp5hAhxG8jJAvUk36py",
+       "content": "City 2",
+       "source": "generate",
+       "role": "assistant",
+       "model": "mockllm/model"
+      },
+      "stop_reason": "stop"
+     }
+    ],
+    "completion": "City 2",
+    "usage": {
+     "input_tokens": 3,
+     "output_tokens": 6,
+     "total_tokens": 9
+    },
+    "input_context_tokens": 3,
+    "time": 4.850000004807953e-05
+   },
+   "scores": {
+    "includes": {
+     "value": "C",
+     "answer": "city 2",
+     "explanation": "City 2",
+     "history": []
+    }
+   },
+   "metadata": {},
+   "store": {},
+   "model_usage": {
+    "mockllm/model": {
+     "input_tokens": 3,
+     "output_tokens": 6,
+     "total_tokens": 9
+    }
+   },
+   "role_usage": {},
+   "started_at": "2026-12-24T00:06:59.720416+00:00",
+   "completed_at": "2026-12-24T00:07:03.170133+00:00",
+   "total_time": 3.45,
+   "working_time": 0.019,
+   "uuid": "F2k6MdE2yp9oh4Sf8TpxGH",
+   "error_retries": [],
+   "events_data": {
+    "messages": [
+     {
+      "id": "MnTeTzCEXFY2NEtUz7vGLh",
+      "content": "Name a town",
+      "source": "input",
+      "role": "user"
+     }
+    ],
+    "calls": [
+     {
+      "id": "MnTeTzCEXFY2NEtUz7vGLh",
+      "content": "Name a town",
+      "source": "input",
+      "metadata": null,
+      "role": "user",
+      "tool_call_id": null
+     }
+    ]
+   },
+   "turn_count": 1
+  }
+ ]
+}
