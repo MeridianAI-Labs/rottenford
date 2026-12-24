@@ -55,6 +55,8 @@ class Model:
     """Dollars per million tokens, input and output. None when the study does not say."""
     concurrency: int = 8
     timeout: float = 120
+    reader_only: bool = False
+    """Reads the answers of the others for an extractor, and gets no prompt of its own."""
 
     @property
     def output_cap(self) -> int | None:
@@ -97,7 +99,13 @@ def read_env(file: Path) -> dict[str, str]:
     for line in file.read_text(encoding="utf-8").splitlines():
         name, equals, value = line.strip().removeprefix("export ").partition("=")
         if equals and not name.startswith("#"):
-            found[name.strip()] = value.strip().strip("\"'")
+            value = value.strip()
+            if quoted := re.match(r"""(["'])(.*?)\1""", value):
+                value = quoted[2]
+            else:
+                value = re.split(r"(?:^|\s)#", value)[0].strip()
+            if value:
+                found[name.strip()] = value
     return found
 
 
@@ -172,8 +180,8 @@ def load_study(path: Path) -> Study:
         baseline=[baseline] if isinstance(baseline, str) else baseline,
         note=data.get("note"),
     )
-    if not prompts or not models:
-        raise DataError(f"{path}: needs at least one [[prompt]] and one [[model]]")
+    if not prompts or all(m.reader_only for m in models):
+        raise DataError(f"{path}: needs at least one [[prompt]] and one [[model]] that answers")
     if study.samples < 2:
         raise DataError(f"{path}: samples must be at least 2")
     for what, ids in (
@@ -229,6 +237,7 @@ def _model(t: dict[str, Any], i: int) -> Model:
             "price": dict,
             "concurrency": int,
             "timeout": (int, float),
+            "reader_only": bool,
         },
     )
     if not t.get("model"):
@@ -261,6 +270,7 @@ def _model(t: dict[str, Any], i: int) -> Model:
         price=None if price is None else (float(price["input"]), float(price["output"])),
         concurrency=t.get("concurrency", 8),
         timeout=float(t.get("timeout", 120)),
+        reader_only=t.get("reader_only", False),
     )
 
 

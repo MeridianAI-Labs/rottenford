@@ -8,6 +8,7 @@ import json
 import os
 import sys
 from collections.abc import Sequence
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +20,7 @@ from .extract import Extractor, parse_option
 from .gate import FAIL, PASS, UNSETTLED, check
 from .judge import Judge
 from .render import html, pct, table, terminal
-from .store import DataError, Sample, import_inspect, import_jsonl, load, write_new
+from .store import DataError, Sample, import_inspect, import_jsonl, load, only_run, write_new
 from .study import PROVIDERS, Study, load_study, read_env
 
 EXIT_CODES = """exit codes:
@@ -54,7 +55,8 @@ price = {{ input = 0, output = 0 }}   # dollars per million tokens. Copy yours f
 
 [[extract]]
 name = "answer"
-regex = '(?:Answer:\\s*)?(?P<value>.+)$'
+# What follows "Answer:", or the last line when it is not there.
+regex = '(?:.*Answer:\\s*|(?!.*Answer:))(?P<value>\\S.*)$'
 normalize = "number"   # compares numbers as numbers, and anything else ignoring case
 """
 
@@ -70,6 +72,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     except DataError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
+    except KeyboardInterrupt:
+        return 130
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -101,7 +105,8 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--dry-run", action="store_true", help="show the plan and the cost, send nothing")
     p.add_argument("-y", "--yes", action="store_true", help="do not ask before sending")
 
-    add("providers", _providers, "List the providers and which keys were found. Never prints a key.")
+    p = add("providers", _providers, "List the providers and which keys were found. Never prints a key.")
+    p.add_argument("study", type=Path, nargs="?", help="look for .env beside this study, not in the current folder")
 
     p = add("import", _import, "Convert responses collected elsewhere.")
     p.add_argument("source", type=Path)
@@ -188,7 +193,7 @@ def _init(args: argparse.Namespace) -> int:
 
 
 def _providers(args: argparse.Namespace) -> int:
-    local = read_env(Path(".env"))
+    local = read_env((args.study.parent if args.study else Path()) / ".env")
     rows = []
     for name, (url, variable) in PROVIDERS.items():
         if variable is None:
@@ -205,10 +210,15 @@ def _run(args: argparse.Namespace) -> int:
     study = load_study(args.study)
     stored = read_env(args.study.parent / ".env")
     for name in {m.api_key_env for m in study.models if m.api_key_env}:
-        if name in stored:  # The environment wins, and only the keys this study asks for are read.
-            os.environ.setdefault(name, stored[name])
+        if name in stored and not os.environ.get(name):  # Only the keys this study asks for are read.
+            os.environ[name] = stored[name]
     out = args.out or Path("results") / f"{args.study.stem}.jsonl"
     cap = args.max_usd if args.max_usd is not None else study.max_usd
+    with nullcontext() if args.dry_run else only_run(out):
+        return _run_study(args, study, out, cap)
+
+
+def _run_study(args: argparse.Namespace, study: Study, out: Path, cap: float | None) -> int:
     readers = [e for e in study.extractors if e.kind == "model"]
     work = plan(study, out)
     # Labels share the cap, so what they already cost counts from the start.
@@ -236,7 +246,7 @@ def _run(args: argparse.Namespace) -> int:
         paid += done.usd
         complete &= done.ok == len(labels.jobs)
         result.stopped = done.stopped
-    samples = load(out) if out.exists() else []
+    samples = _of_study(study, load(out)) if out.exists() else []
     if any(s.status == "ok" for s in samples):
         _attach_labels(study, out)
         report = _analyze_study(study, samples)
@@ -273,7 +283,8 @@ def _collect(work: Plan, out: Path, cap: float | None, paid: float) -> Outcome:
             "interrupted": "you interrupted it",
             "rejected": "an endpoint rejected the requests",
         }[result.stopped]
-        print(f"Stopped early: {why}. Run the same command to continue.")
+        then = "Raise max_usd, or pass --max-usd," if result.stopped == "budget" else "Run the same command"
+        print(f"Stopped early: {why}. {then} to continue.")
     return result
 
 
@@ -287,6 +298,15 @@ def _attach_labels(study: Study, out: Path) -> None:
         if e.kind == "model":
             file = _labels_file(out, e)
             e.labels = {s.key: s for s in load(file)} if file.exists() else {}
+
+
+def _of_study(study: Study, samples: list[Sample]) -> list[Sample]:
+    """Leave out what a run collected for prompts or models that are no longer in the study."""
+    prompts, models = {p.id for p in study.prompts}, {m.id for m in study.models if not m.reader_only}
+    kept = [s for s in samples if s.config is None or (s.prompt_id in prompts and s.model_id in models)]
+    if left := len(samples) - len(kept):
+        print(f"Left out {left} responses in the file: their prompt or model is not in the study.", file=sys.stderr)
+    return kept
 
 
 def _analyze_study(study: Study, samples: list[Sample], **options: Any) -> dict[str, Any]:
@@ -331,7 +351,7 @@ def _reading(
             raise DataError("--study already sets extraction and expected answers. Drop the other options")
         study = load_study(args.study)
         _attach_labels(study, args.responses)
-        return samples, study, study.extractors, study.judges()
+        return _of_study(study, samples), study, study.extractors, study.judges()
     extractors = [parse_option(o, args.normalize) for o in args.extract or ["whole"]]
     if len({e.name for e in extractors}) != len(extractors):
         raise DataError("two --extract options share a name. Write them as NAME=KIND:SPEC")
@@ -418,7 +438,7 @@ def _check(args: argparse.Namespace) -> int:
 
 def _write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    path.write_text(text, encoding="utf-8", errors="replace")
 
 
 if __name__ == "__main__":

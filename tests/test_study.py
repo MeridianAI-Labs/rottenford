@@ -3,7 +3,8 @@ from pathlib import Path
 import pytest
 
 from ruttenford.cli import STARTER
-from ruttenford.store import DataError
+from ruttenford.collect import plan
+from ruttenford.store import DataError, Sample
 from ruttenford.study import PROVIDERS, fingerprint, load_study, read_env
 
 MODEL = '[[model]]\nid = "m"\nmodel = "x"\n'
@@ -21,6 +22,8 @@ def test_starter_file_is_valid(tmp_path):
     assert [p.id for p in s.prompts] == ["city", "product"] and s.prompts[1].expect == ("99242",)
     assert s.extractors[0]._read("347 × 286 is easy.\nAnswer: 99242") == "99242"
     assert s.extractors[0]._read("Oslo") == "Oslo"
+    for text in ("**Answer: 99242**", "**Answer:** 99242", "So it is easy. Answer: 99,242", "Sure.\n\nAnswer: 99242."):
+        assert s.extractors[0](Sample("p", "m", 0, text=text)).key == "99242", text
 
 
 def test_prompt_sets_from_jsonl_and_csv(tmp_path):
@@ -70,6 +73,8 @@ def test_named_providers_need_no_address(tmp_path):
 def test_env_file(tmp_path):
     (tmp_path / ".env").write_text("# mine\nexport A_KEY='one=1'\n\nB_KEY = two\n#C_KEY=no\n")
     assert read_env(tmp_path / ".env") == {"A_KEY": "one=1", "B_KEY": "two"} and read_env(tmp_path / "x") == {}
+    (tmp_path / ".env").write_text("A=one # mine\nB='a # b' # mine\nC=\nD= # none\nE=a#b\n")
+    assert read_env(tmp_path / ".env") == {"A": "one", "B": "a # b", "E": "a#b"}
 
 
 def test_fingerprint_follows_the_question_only(tmp_path):
@@ -94,3 +99,11 @@ def test_a_shared_system_prompt_fills_the_gaps(tmp_path):
 def test_examples_are_valid(name):
     s = load_study(Path(__file__).parent.parent / "examples" / name)
     assert s.prompts and s.models and s.max_usd
+
+
+def test_a_reader_is_not_asked_the_prompts(tmp_path):
+    reader = MODEL.replace('id = "m"', 'id = "reader"\nreader_only = true')
+    s = study(tmp_path, MODEL + reader + PROMPT + '[[extract]]\nmodel = "Which city?"\nreader = "reader"\n')
+    assert {j.model_id for j in plan(s, tmp_path / "r.jsonl").jobs} == {s.models[0].id}
+    with pytest.raises(DataError, match="that answers"):
+        study(tmp_path, reader + PROMPT)

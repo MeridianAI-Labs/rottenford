@@ -96,7 +96,8 @@ def test_run_report_and_check(study_file, server, capsys):
 
 def test_run_stops_at_the_cap_and_says_so(study_file, server, capsys):
     assert main(["run", "quiz.toml", "--yes", "--max-usd", "0.0005"]) == 4
-    assert "spending cap" in capsys.readouterr().out and server[1].calls < 60
+    out = capsys.readouterr().out
+    assert "spending cap" in out and "Raise max_usd" in out and server[1].calls < 60
 
 
 def test_import_then_report(tmp_path, capsys, monkeypatch):
@@ -143,7 +144,6 @@ def test_providers_never_prints_a_key(monkeypatch, capsys, tmp_path):
 
 def test_a_run_takes_its_key_from_the_env_file(server, tmp_path, monkeypatch):
     monkeypatch.setenv("SPARE_KEY", "")
-    monkeypatch.delenv("SPARE_KEY")
     study = f"""samples = 2
 [[prompt]]
 text = "Hi"
@@ -157,3 +157,20 @@ price = {{ input = 0, output = 0 }}
     assert main(["run", str(tmp_path / "s.toml"), "-y", "-o", str(tmp_path / "r.jsonl")]) == 2
     (tmp_path / ".env").write_text("SPARE_KEY=k\n")
     assert main(["run", str(tmp_path / "s.toml"), "-y", "-o", str(tmp_path / "r.jsonl")]) == 0
+
+
+def test_a_removed_prompt_leaves_the_report(study_file, server, capsys):
+    assert main(["run", "quiz.toml", "--yes"]) == 0
+    (study_file / "q.jsonl").write_text('{"id": "sum", "text": "2 + 2?", "expect": 4}\n')
+    capsys.readouterr()
+    assert main(["report", "results/quiz.jsonl", "--study", "quiz.toml", "--json", "r.json"]) == 0
+    assert "Left out 30 responses" in capsys.readouterr().err
+    assert [g["prompt"] for g in json.loads(Path("r.json").read_text())["groups"]] == ["sum"]
+
+
+def test_providers_reads_the_env_file_of_a_study(study_file, tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub/.env").write_text("GROQ_API_KEY=k\n")
+    assert main(["providers", "sub/s.toml"]) == 0
+    assert ".env" in next(x for x in capsys.readouterr().out.splitlines() if x.strip().startswith("groq"))
