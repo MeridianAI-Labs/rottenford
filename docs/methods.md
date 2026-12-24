@@ -9,8 +9,8 @@ A group is one prompt sent to one model with one set of parameters. Its $n$ resp
 from one fixed distribution over answers, where answer $i$ has probability $p_i$ and appears $k_i$ times.
 
 A response with no readable answer stays in $n$ and never matches anything, not even another missing one. So
-$\sum k_i \le n$, and the shares describe all responses. The report also gives the share among answered responses, and
-what the top share would be if every missing response had agreed with it.
+$\sum k_i \le n$, and the shares describe all responses. The report also says what the
+top share would be if every missing response had agreed with it. The share among answered responses is in the JSON.
 
 Independence fails when one response contains several items, when all requests share a seed, or when a proxy caches
 replies. No interval here is valid then.
@@ -126,7 +126,8 @@ The first extractor's answer is compared with `expect` after normalization, or p
 
 - **Error rate** is wrong over judged, with a Clopper-Pearson interval. Responses without an answer were not judged.
   They are counted beside it by reason: refused, empty, cut off, wrong format. A model that answers only the easy cases
-  gets a low error rate, so the report also gives right answers over all responses.
+  gets a low error rate, so read it beside the number of missing answers. The JSON also has
+  right answers over all responses, as `right_of_all`.
 - **Kind of error** looks only at the $w$ wrong answers and applies the modal interval $(l, h)$ to the most common of
   them.
 

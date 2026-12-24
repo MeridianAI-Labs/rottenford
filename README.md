@@ -107,7 +107,8 @@ to its own provider, and never appears in the results or the report.
 - **Stopping and resuming.** Every response is written as it arrives. Run the same command again and it asks only
   for what is missing. If you changed the prompt or the parameters, it refuses to mix old and new responses.
 - **Spending.** Before each attempt the tool reserves the most that attempt could cost, so parallel requests cannot
-  pass `max_usd` together. The limit depends on the prices you enter: they are never guessed.
+  pass `max_usd` together. The limit depends on the prices you enter: they are never guessed. Tools that
+  the provider runs itself, such as web search, are the exception: what they add to the bill is not reserved.
 - **Retries.** Network failures, rate limits and server errors are retried. A strange, empty or refused answer never
   is, because retrying until the answer looks right changes what is being measured.
 
@@ -119,7 +120,7 @@ to its own provider, and never appears in the results or the report.
 | `regex = 'Answer: (.+)'` | `answer=regex:Answer: (.+)` | the group named `value`, or the only group |
 | `json = "city.name"` | `city=json:city.name` | a path in the first JSON value found in the text |
 | `python = "mine.py:read"` | `x=python:mine.py:read` | your function, from text to answer or `None` |
-| `model = "Which city?"` | not available | a second model reads each response. Billed, and marked in the report |
+| `model = "Which city?"` | not available | a second model reads each response. Billed, and marked in the report. With `reader_only = true` that model gets no prompts of its own |
 
 A response with no readable answer stays in the count as refused, empty, cut off or wrong format. It is never
 dropped, and it is never called an error.
@@ -134,10 +135,14 @@ To judge answers, give `expect` (one accepted answer or a list) or `verify` (`"r
 ### Responses you already have
 
 ```sh
-ruttenford import raw.jsonl -o responses.jsonl --text-field output.text --model-field model --expect-field gold
-ruttenford import log.json -o responses.jsonl --format inspect     # a JSON log from Inspect
+ruttenford import raw.jsonl -o responses.jsonl \
+  --text-field output.text --model-field model --prompt-field question_id --expect-field gold
 ruttenford report responses.jsonl --extract 'answer=regex:Answer: (.+)' --json everything.json --csv numbers.csv
 ```
+
+Each value in the prompt field is one question. If two responses to one question have different answer keys, the import
+stops, because they are probably two questions. A JSON log from Inspect needs no field names:
+`ruttenford import log.json -o inspect.jsonl --format inspect`.
 
 ### From Python
 
@@ -147,7 +152,7 @@ from pathlib import Path
 import ruttenford as rf
 
 samples = rf.from_texts(answers, prompt="farm", model="mine", expect="40")  # any list of strings
-report = rf.analyze(samples, [rf.Extractor("answer", "regex", r"(\d+)\D*$", normalize="number")])
+report = rf.analyze(samples, [rf.Extractor("answer", "regex", r"(\d[\d,.]*)\D*$", normalize="number")])
 
 print(rf.terminal(report))
 Path("report.html").write_text(rf.html(report), encoding="utf-8")
