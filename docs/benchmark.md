@@ -24,10 +24,10 @@ in parentheses. Up to 5% is expected.
 | 400 | 4.2 (18) | 1.9 (8) | 1.5 (8) | 2.2 (8) |
 
 Each group has 200 samples, so its percentage moves by about 1.5 points by chance, and the largest of 254 can reach 9
-when the truth is 5. The
-worst groups for Wilson are beyond that. With 100 responses they are the ones where one answer has nearly all of them, a
-known weak spot of that interval. Its other weak spot, several answers tied for first place, is rare in these problems
-and shows up in the [simulations](methods.md#simulated-coverage). The low means of the other three are the price: they are wider than an ideal interval.
+when the truth is 5. The worst groups for Wilson are beyond that. With 100 responses they are the ones where one answer
+has nearly all of them, a known weak spot of that interval. Its other weak spot, several answers tied for first place,
+is rare in these problems and shows up in the [simulations](methods.md#simulated-coverage). The low means of the other
+three are the price: they are wider than an ideal interval.
 
 ## What can a sample tell?
 

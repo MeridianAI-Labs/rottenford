@@ -128,14 +128,16 @@ hundredfold report responses.jsonl --extract 'answer=regex:Answer: (.+)' --json 
 ### From Python
 
 ```python
+from pathlib import Path
+
 import hundredfold as hf
 
-samples = hf.from_texts(answers, prompt="farm", model="mine", expect="40")   # any list of strings
+samples = hf.from_texts(answers, prompt="farm", model="mine", expect="40")  # any list of strings
 report = hf.analyze(samples, [hf.Extractor("answer", "regex", r"(\d+)\D*$", normalize="number")])
 
 print(hf.terminal(report))
 Path("report.html").write_text(hf.html(report), encoding="utf-8")
-Path("numbers.csv").write_text(hf.csv_text(report), encoding="utf-8")   # one row per group, for pandas or R
+Path("numbers.csv").write_text(hf.csv_text(report), encoding="utf-8")  # one row per group, for pandas or R
 ```
 
 `report` is a plain dictionary with every number. The intervals are ordinary functions in `hundredfold.stats`.
@@ -180,9 +182,8 @@ responses: 10,000 from each of two Llama 3 models to each of 127 problems. The f
 | The one used here | 1.5% | 8% |
 
 A 95% interval may miss 5% of the time, and each group was sampled 200 times, so a worst group near 8% is within
-sampling noise. 15% is
-not. Those groups are the ones where nearly every response is the same. When many answers are close to a tie, which is
-rare in this benchmark, the usual interval does worse: it missed 46% of the time in a
+sampling noise. 15% is not. Those groups are the ones where nearly every response is the same. When many answers are
+close to a tie, which is rare in this benchmark, the usual interval does worse: it missed 46% of the time in a
 [simulation](docs/methods.md#simulated-coverage) with twenty equally likely answers, against 0.8%.
 
 The same benchmark shows what a hundred responses cannot do. They find the model's true favorite answer 99% of the time,
