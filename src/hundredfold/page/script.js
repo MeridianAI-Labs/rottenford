@@ -6,7 +6,7 @@ const LEVEL = `${+(100 * R.level).toFixed(2)}%`;
 const FIRST_ROWS = 40;
 const FIRST_ANSWERS = 14;
 const FIRST_RESPONSES = 20;
-const MOST_CELLS = 400;
+const MOST_FINDINGS = 5;
 
 const manyPrompts = new Set(G.map((g) => g.prompt)).size > 1;
 const manyModels = new Set(G.map((g) => g.model)).size > 1;
@@ -16,7 +16,6 @@ const state = {
   group: 0,
   answer: null, // The answer whose responses are shown. NONE + reason for responses without one.
   pattern: null,
-  open: null, // One response, picked from the opening.
   order: "file",
   find: "",
   allRows: false,
@@ -100,17 +99,18 @@ function answerText(key) {
   return key;
 }
 
-/* What the opening shows: among the largest groups, the wrong answer or the answer repeated most. */
-function strongest() {
-  const largest = Math.max(...G.map((g) => field(g).n));
-  let best = null;
+/* The answers that came back most, one per prompt: wrong ones when there is an answer key.
+   Dividing by n + 4 keeps a handful of matching responses from outranking a large sample. */
+function strongest(limit) {
+  const found = new Map();
   G.forEach((g, i) => {
     const f = field(g);
-    if (f.n < largest) return;
     const top = f.errors ? f.errors.wrong_answers[0] : f.answers[0];
-    if (top && (!best || top.count / f.n > best.share)) best = { group: i, answer: top, share: top.count / f.n };
+    if (!top || top.count < 2) return;
+    const score = top.count / (f.n + 4);
+    if (score > (found.get(g.prompt)?.score ?? 0)) found.set(g.prompt, { score, group: i, answer: top });
   });
-  return best;
+  return [...found.values()].sort((a, b) => b.score - a.score).slice(0, limit);
 }
 
 function color(g, key, wrong) {
@@ -121,7 +121,7 @@ function color(g, key, wrong) {
 /* Actions */
 
 function select(changes, target) {
-  Object.assign(state, { pattern: null, open: null, shown: FIRST_RESPONSES }, changes);
+  Object.assign(state, { pattern: null, shown: FIRST_RESPONSES }, changes);
   draw();
   if (target) document.getElementById(target).scrollIntoView({ block: "start" });
 }
@@ -143,69 +143,51 @@ function heading() {
     R.note && h("p", { class: "note" }, R.note));
 }
 
-function opening() {
-  const best = strongest();
-  if (!best || best.answer.count < 2) return null;
-  const g = G[best.group];
-  const f = field(g);
-  const e = f.errors;
-  const text = clip(best.answer.text, 80);
-  const claim = e
-    ? [`answers from ${g.model}`, manyPrompts ? ` to “${g.prompt}”` : "", ` were ${text}.`,
-      e.expect.length > 0 && ` The answer key says ${e.expect.join(" or ")}.`]
-    : [`responses from ${g.model}`, manyPrompts ? ` to “${g.prompt}”` : "", ` gave the same ${state.field}: ${text}.`];
-  return h("div", { class: "opening" },
-    h("div", {},
-      h("p", { class: "muted" }, e ? "The most repeated error in this report" : "The most repeated answer in the largest groups"),
-      h("p", { style: "margin-top:22px" }, h("span", { class: "big" }, best.answer.count), h("span", { class: "of" }, `of ${f.n}`)),
-      h("p", { class: "claim" }, claim),
-      h("button", { class: "button", "data-key": "opening", onclick: () => selectGroup(best.group, best.answer.key) }, "Read them")),
-    h("div", {}, cells(best), cellKey(best)));
+function findings() {
+  const list = strongest(MOST_FINDINGS);
+  if (!list.length || G.length === 1) return null;
+  const judged = isJudged();
+  return h("section", { id: "findings" },
+    h("h2", {}, judged ? "Errors that repeat most" : "Answers that repeat most"),
+    h("p", { class: "lead" }, judged
+      ? "One wrong answer per problem, counted in every model that got the same question. If two models share it, the cause may be the question."
+      : "The answer each prompt brings back most, counted in every model that got the same prompt."),
+    h("div", { class: "key" },
+      swatch("--repeat", "This answer"),
+      judged ? [swatch("--repeat-soft", "Other wrong answers"), swatch("--right", "Correct")] : swatch("--rest", "Other answers")),
+    list.map((x) => finding(x, judged)));
 }
 
-/* One cell per response, grouped by answer. */
-function cells({ group, answer }) {
+function finding({ group, answer }, judged) {
   const g = G[group];
-  const f = field(g);
-  const wrong = wrongAnswers(g);
-  const rank = new Map([answer, ...f.answers.filter((a) => a.key !== answer.key)].map((a, i) => [a.key, i]));
-  const place = (r) => {
-    const key = r.answers[state.field].key;
-    if (key === null) return Infinity;
-    return rank.get(key) + (f.errors && !wrong.has(key) ? 1e6 : 0);
-  };
-  const list = responses(g).slice(0, MOST_CELLS).sort((a, b) => place(a) - place(b));
-  const columns = list.length <= 25 ? 5 : list.length <= 100 ? 10 : 20;
-  const paint = (key) => {
-    if (key === answer.key) return "background:var(--repeat)";
-    if (f.errors) return `background:var(${wrong.has(key) ? "--repeat-soft" : "--right"})`;
-    return "";
-  };
-  return h("div", { class: "cells", style: `grid-template-columns:repeat(${columns},1fr)` }, list.map((r, i) => {
-    const value = r.answers[state.field];
-    const said = value.key === null ? `no answer, ${value.missing}` : clip(value.raw, 60);
-    return h("button", {
-      class: value.key === null ? "hatched" : null,
-      style: value.key === null ? null : paint(value.key),
-      "aria-label": `Response ${r.index + 1}: ${said}`,
-      tabindex: i === 0 ? null : "-1",
-      tip: `#${r.index + 1}: ${said}`,
-      onclick: () => {
-        select({ group, answer: value.key ?? NONE + value.missing, open: r.index, shown: MOST_CELLS }, "responses");
-        document.querySelector(".is-open")?.scrollIntoView({ block: "nearest" });
-      },
-    });
-  }));
+  const expect = field(g).errors?.expect ?? [];
+  const others = G.map((o, i) => [o, i, field(o).answers.find((a) => a.key === answer.key)?.count ?? 0])
+    .filter(([o]) => o.prompt === g.prompt)
+    .sort((a, b) => b[2] / field(b[0]).n - a[2] / field(a[0]).n);
+  return h("article", { class: "finding" },
+    h("div", {},
+      h("h3", {}, manyPrompts ? g.prompt : clip(answer.text, 60)),
+      g.text && h("p", { class: "asked" }, clip(g.text, 320)),
+      h("p", { class: "said" }, "Answered ", h("strong", {}, clip(answer.text, 60)),
+        expect.length > 0 && [". Answer key: ", h("strong", {}, clip(expect.join(" or "), 60))], ".")),
+    h("div", {}, others.slice(0, 8).map(([o, i, count]) => h("button", {
+      class: "count", "data-key": `finding-${i}-${answer.key}`, onclick: () => selectGroup(i, answer.key),
+    },
+    h("span", {}, manyModels ? o.model : o.prompt),
+    split(field(o), answer.key, count, judged),
+    h("span", { class: "end" }, h("strong", {}, count), ` of ${field(o).n}`)))));
 }
 
-function cellKey({ group, answer }) {
-  const f = field(G[group]);
-  const item = (paint, text) => h("span", {}, h("i", { style: `background:var(${paint})` }), text);
-  return h("div", { class: "key" },
-    item("--repeat", clip(answer.text, 30)),
-    f.errors ? [item("--repeat-soft", "Other wrong answers"), item("--right", "Correct")] : item("--rest", "Other answers"),
-    f.n > MOST_CELLS && h("span", {}, `First ${MOST_CELLS} of ${f.n}`));
+function split(f, key, count, judged) {
+  const wrong = judged ? f.errors?.wrong ?? 0 : 0;
+  const right = judged ? f.errors?.right ?? 0 : 0;
+  const parts = [["--repeat", count], ["--repeat-soft", wrong - count], ["--right", right], ["--rest", judged ? 0 : f.answered - count]];
+  return h("span", { class: "bar", "aria-hidden": "true" },
+    parts.filter(([, n]) => n > 0).map(([paint, n]) => h("i", { style: `flex:${n};background:var(${paint})` })),
+    f.n > f.answered && h("i", { class: "hatched", style: `flex:${f.n - f.answered}` }));
 }
+
+const swatch = (paint, text) => h("span", {}, h("i", { style: `background:var(${paint})` }), text);
 
 function models() {
   const rows = R.overall.filter((o) => o.field === state.field);
@@ -241,7 +223,6 @@ function overview() {
   if (state.order === "error") by((g) => errorRate(g)?.value ?? -1);
   const total = rows.length;
   if (!state.allRows) rows = rows.slice(0, FIRST_ROWS);
-  const swatch = (paint, text) => h("span", {}, h("i", { style: `background:var(${paint})` }), text);
   return h("section", { id: "groups" },
     h("div", { class: "section-head" }, h("h2", {}, G.length === 1 ? "The answers" : "Every group"), overviewTools(judged)),
     h("p", { class: "lead" }, "Each bar holds all the responses of a group, and each block is one distinct answer. "
@@ -352,7 +333,7 @@ function detail() {
     reader && h("p", { class: "meta" }, `“${state.field}” was read from each response by the model ${reader}. Its mistakes count here as answers.`),
     g.notes.length > 0 && h("ul", { class: "warnings" }, g.notes.map((n) => h("li", {}, n))),
     h("dl", { class: "facts" }, facts(f).map(([name, value, why]) => h("div", {},
-      h("dt", {}, name), h("dd", {}, h("div", { class: "value" }, value), h("div", { class: "why" }, why))))),
+      h("dt", {}, name), h("dd", { class: "value" }, value), h("dd", { class: "why" }, why)))),
     h("div", { class: "columns" }, answers(g, f), reading(g, f)));
 }
 
@@ -459,7 +440,7 @@ function reading(g, f) {
 function response(r, judged) {
   const value = r.answers[state.field];
   const verdict = r.right === null ? null : r.right ? ["is-right", "correct"] : ["is-wrong", "wrong"];
-  return h("article", { class: `response${r.index === state.open ? " is-open" : ""}` },
+  return h("article", { class: "response" },
     h("header", {}, h("span", {}, `#${r.index + 1}`), judged && verdict && h("span", { class: verdict[0] }, verdict[1]),
       h("span", {}, value.key === null ? `no answer: ${value.missing}` : clip(value.raw, 60))),
     h("p", {}, r.text ? highlighted(r.text, value.raw, judged) : h("em", { class: "muted" }, "(empty)")));
@@ -607,7 +588,7 @@ function draw() {
   const caret = document.activeElement?.selectionStart;
   const scroll = scrollY;
   document.getElementById("app").replaceChildren(...[
-    heading(), opening(), models(), overview(), detail(), patterns(), growth(), comparisons(), explanations(),
+    heading(), findings(), models(), overview(), detail(), patterns(), growth(), comparisons(), explanations(),
   ].filter(Boolean));
   scrollTo(0, scroll);
   if (focused) {
@@ -615,7 +596,7 @@ function draw() {
     node?.focus({ preventScroll: true });
     if (node?.type === "search") node.setSelectionRange(caret, caret);
   }
-  const names = { groups: "Groups", responses: "Responses", patterns: "Patterns", comparisons: "Comparisons", reading: "Method" };
+  const names = { findings: "Findings", groups: "Groups", responses: "Responses", patterns: "Patterns", comparisons: "Comparisons", reading: "Method" };
   document.getElementById("nav").replaceChildren(...Object.entries(names)
     .filter(([id]) => document.getElementById(id))
     .map(([id, text]) => h("a", { href: `#${id}` }, text)));
@@ -634,8 +615,8 @@ function drawTheme() {
 }
 
 function start() {
-  const best = strongest();
-  Object.assign(state, { group: best?.group ?? 0, answer: best?.answer.key ?? null, pattern: null, open: null, shown: FIRST_RESPONSES });
+  const [best] = strongest(1);
+  Object.assign(state, { group: best?.group ?? 0, answer: best?.answer.key ?? null, pattern: null, shown: FIRST_RESPONSES });
 }
 
 drawTheme();
