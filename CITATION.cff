@@ -6,6 +6,7 @@ version: 0.1.0
 date-released: 2026-12-23
 license: MIT
 url: https://meridianpapers.com
+repository-code: https://github.com/MeridianAI-Labs/rottenford
 authors:
   - given-names: Matheus
     family-names: Santos Rodrigues

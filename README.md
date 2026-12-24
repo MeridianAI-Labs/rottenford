@@ -46,17 +46,18 @@ next to the answers so that you can decide.
 
 ## Try it without a key
 
-You need Python 3.11 or newer and [uv](https://docs.astral.sh/uv/). From a copy of this repository:
+You need Python 3.11 or newer and [uv](https://docs.astral.sh/uv/).
 
 ```sh
-uv tool install .
+uv tool install git+https://github.com/MeridianAI-Labs/rottenford
 rottenford demo arithmetic    # 3,200 real answers from two Llama 3 models: what goes wrong
 rottenford demo stories       # 1,325 real stories from seven models: what repeats
 ```
 
 Each command prints a summary and writes one HTML file that works offline, in light and dark. Start at its overview and
 select any bar, point or cell to read the responses behind it. No key and no request to
-any model. Without uv, `pip install .` in a virtual environment does the same.
+any model. Without uv, use `pip install` with the same
+address in a virtual environment.
 
 The arithmetic answers come from [Large Language Monkeys](https://arxiv.org/abs/2407.21787) (Brown et al., 2024). The
 stories come from the article "Everyone Wakes Up in Rotterdam" ([Meridian](https://meridianpapers.com), 2026), and the

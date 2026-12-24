@@ -18,6 +18,8 @@ dependencies = ["httpx>=0.27,<1"]
 
 [project.urls]
 Homepage = "https://meridianpapers.com"
+Repository = "https://github.com/MeridianAI-Labs/rottenford"
+Issues = "https://github.com/MeridianAI-Labs/rottenford/issues"
 
 [project.scripts]
 rottenford = "rottenford.cli:main"
