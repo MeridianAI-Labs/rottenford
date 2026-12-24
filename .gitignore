@@ -1,0 +1,14 @@
+.venv/
+dist/
+__pycache__/
+*.egg-info/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+.env
+
+# Written by the commands in the README
+/results/
+/demo-*.html
+/study.toml
