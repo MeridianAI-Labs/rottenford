@@ -1,7 +1,6 @@
 """Simulated answers to a small quiz, with error rates planted on purpose.
 
-No model wrote these. Because the true rates are known, the example also tests whether the tool finds
-them: tests/test_errors_demo.py compares the report with PLANTED.
+No model wrote these. The true rates are known, so test_simulated_quiz.py can mark the report.
 """
 
 from __future__ import annotations
@@ -9,12 +8,7 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass
 
-from ..store import Sample
-
-NOTE = (
-    "Synthetic data. A script wrote these answers with error rates chosen in advance, to show what the "
-    "report looks like and to test that it finds them. They say nothing about any real model."
-)
+from hundredfold.store import Sample
 
 
 @dataclass(frozen=True)

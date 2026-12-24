@@ -1,14 +1,15 @@
 """The simulated quiz has known error rates, so the report can be marked."""
 
 import pytest
+from simulated_quiz import PLANTED, QUESTIONS, Plan, simulate
 
-from hundredfold.demo.errors import PLANTED, QUESTIONS, Plan, simulate
-from hundredfold.demo.run import errors_report
+from hundredfold.analyze import analyze
+from hundredfold.extract import Extractor
 
 
 @pytest.fixture(scope="module")
 def report():
-    return errors_report()
+    return analyze(simulate(), [Extractor("answer", "regex", r"Answer:\s*(.+)", normalize="number")])
 
 
 def fields(report):
@@ -42,10 +43,6 @@ def test_non_answers_are_not_errors(report):
     capital = by["capital", "simulated-b"]
     assert set(capital["missing"]) == {"wrong format"} and capital["errors"]["wrong"] == 0
     assert set(by["product", "simulated-b"]["missing"]) == {"cut off"}
-
-
-def test_the_report_says_the_data_is_synthetic(report):
-    assert report["note"].startswith("Synthetic data.")
 
 
 def test_simulation_is_reproducible():

@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from hundredfold.analyze import _error_kind, analyze
+from hundredfold.analyze import analyze, error_kind
 from hundredfold.extract import Extractor
 from hundredfold.gate import FAIL, PASS, UNSETTLED, check
 from hundredfold.patterns import find_patterns
@@ -42,7 +42,7 @@ def test_errors_are_kept_apart_from_non_answers(make):
 
 def test_kinds_of_error():
     def kind(counts):
-        return _error_kind(*modal_interval(max(counts), sum(counts)))
+        return error_kind(*modal_interval(max(counts), sum(counts)))
 
     assert kind([40, 2, 1]) == "systematic"
     assert kind([34, 33, 33]) == "recurring", "three errors that keep coming back are not scattered"

@@ -114,7 +114,7 @@ def test_expect_needs_one_prompt(tmp_path, make, capsys):
     assert "single prompt" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("which", ["stories", "errors"])
+@pytest.mark.parametrize("which", ["stories", "arithmetic"])
 def test_demos(which, tmp_path, capsys):
     page = tmp_path / "page.html"
     assert main(["demo", which, "-o", str(page)]) == 0

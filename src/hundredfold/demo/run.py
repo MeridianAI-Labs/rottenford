@@ -1,4 +1,4 @@
-"""`hundredfold demo stories` and `hundredfold demo errors`."""
+"""`hundredfold demo stories` and `hundredfold demo arithmetic`."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from ..extract import Extractor
 from ..render import pct, span, table
 from ..stats import agreement, wilson
 from ..store import load
-from . import errors, stories
+from . import arithmetic, stories
 
 DATA = Path(__file__).parent
 
@@ -111,6 +111,10 @@ def compare_with_article(report: dict[str, Any]) -> tuple[list[str], bool]:
     return lines, matches
 
 
-def errors_report() -> dict[str, Any]:
-    extractor = Extractor("answer", "regex", r"Answer:\s*(.+)", normalize="number")
-    return analyze(errors.simulate(), [extractor], title="A quiz with planted errors", note=errors.NOTE)
+def arithmetic_report() -> dict[str, Any]:
+    return analyze(
+        load(DATA / "arithmetic.jsonl"),
+        [arithmetic.extractor()],
+        title="Sixteen problems that go wrong",
+        note=arithmetic.NOTE,
+    )

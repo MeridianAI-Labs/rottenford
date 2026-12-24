@@ -45,4 +45,4 @@ jobs:
           uv venv clean
           uv pip install --python clean dist/*.whl
           clean/bin/hundredfold demo stories
-          clean/bin/hundredfold demo errors
+          clean/bin/hundredfold demo arithmetic

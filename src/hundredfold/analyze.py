@@ -234,7 +234,7 @@ def _errors(
         top = wrong.most_common(1)[0][1]
         lo, hi = stats.modal_interval(top, k, level)
         out["dominant"] = {"share": top / k, "ci": (lo, hi)}
-        out["kind"] = _error_kind(lo, hi)
+        out["kind"] = error_kind(lo, hi)
     return out
 
 
@@ -242,7 +242,7 @@ def _share(k: int, n: int, level: float) -> dict[str, Any] | None:
     return {"value": k / n, "ci": stats.exact_interval(k, n, level)} if n else None
 
 
-def _error_kind(lo: float, hi: float) -> str:
+def error_kind(lo: float, hi: float) -> str:
     """Names the interval for the largest share any single wrong answer has among the wrong ones.
 
     The cuts at a half and a fifth are conventions, stated in docs/methods.md and in the report.

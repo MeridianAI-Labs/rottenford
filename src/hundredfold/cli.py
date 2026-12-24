@@ -87,7 +87,7 @@ def _parser() -> argparse.ArgumentParser:
         return p
 
     p = add("demo", _demo, "Build a report from bundled data. No key, no network.")
-    p.add_argument("which", choices=["stories", "errors"], help="real stories, or simulated wrong answers")
+    p.add_argument("which", choices=["stories", "arithmetic"], help="what repeats, or what goes wrong")
     p.add_argument("-o", "--html", type=Path, help="where to write the page (default: demo-NAME.html)")
 
     p = add("init", _init, "Write a commented study file to start from.")
@@ -158,8 +158,8 @@ def _demo(args: argparse.Namespace) -> int:
     from .demo import run
 
     page = args.html or Path(f"demo-{args.which}.html")
-    if args.which == "errors":
-        report = run.errors_report()
+    if args.which == "arithmetic":
+        report = run.arithmetic_report()
         print(terminal(report))
         matches = True
     else:
