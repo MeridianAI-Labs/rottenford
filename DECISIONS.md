@@ -1,0 +1,109 @@
+# Decisions
+
+What was considered, what was chosen, and why. December 2026.
+
+## Does this need to exist?
+
+Partly. Collecting, scoring and viewing are solved by Inspect, promptfoo and lm-evaluation-harness, and measuring
+variety in meaning is the subject of NoveltyBench and Artificial Hivemind. What was missing in the tools read for this
+project: take any prompt set, or responses already collected, and say which answers and which errors come back, with
+uncertainty that accounts for picking the winner after seeing the data, and with the raw text one click away.
+
+An Inspect extension was the main alternative. It would inherit a mature runner but reach only Inspect users, and the
+part that matters here is the analysis. Importing Inspect logs keeps that door open.
+
+## Name
+
+`hundredfold`: ask a hundred times. It returned 404 on PyPI on December 23, 2026. Small unrelated projects on GitHub
+share it. `python tools/rename.py newname` changes it everywhere.
+
+## Statistics
+
+**A purpose-built interval for the most common answer.** Wilson and Clopper-Pearson assume the answer was fixed in
+advance. The bootstrap is also poor for a maximum, most of all when several answers are tied. A Bonferroni correction
+over the observed answers ignores the unseen ones. The union bound with convexity needs no count of possible answers and
+has a proof. It costs some width.
+
+**Agreement borrows the exact interval of its hardest case.** Plugging in the estimated variance missed on one side up
+to about 31% of the time in trial simulations. A normal approximation with the largest possible variance still missed up
+to 9% near 100% agreement. For a given agreement the estimate varies most when a single answer has all the repeats, and
+that case has an exact interval, so it is used for all. It missed at most 2.4% on either side in the published table. It
+is wider than needed when several answers share the lead.
+
+**Exact intervals for error rates.** Wilson is narrower and right on average, but it can miss too often near 0% and
+100%, which is where error rates live and where a CI check would raise false alarms. Clopper-Pearson never does. Wilson
+stays in the library to compare with published results.
+
+**No total number of answers.** Chao1 and similar estimators are lower bounds. In a report they would be read as totals.
+Good-Turing answers a question the data can support: how likely is the next answer to be new?
+
+**Missing answers stay in the denominator.** Dropping them makes a model that refuses half the time look as consistent
+as one that never does.
+
+**Three outcomes in CI.** Pass or fail on a point estimate makes builds flicker. Exit code 3 is annoying on purpose.
+
+**Four kinds of error instead of a score.** Entropy over wrong answers was considered. "Most errors are the same error"
+can be explained to someone in one sentence and checked by reading the texts.
+
+**Split halves for patterns.** Testing every phrase with a correction for thousands of tests answers whether a phrase is
+frequent, which is not in doubt. The problem is that the winners' shares are inflated, and measuring them on other
+responses fixes that.
+
+## Matching by text, not by meaning
+
+Embeddings and language model judges find answers that mean the same. They also need a threshold or a judge whose errors
+enter every number, and they change with the model behind them. For a first version, exact matching after a visible
+normalization is something the reader can verify. A model can still extract the answer: that is off by default, costs
+money, and is marked in the report.
+
+## Collection
+
+**Plain HTTP instead of the provider SDKs.** The recommended way to call these APIs is the official SDK. Here the exact
+number of attempts, their cost and what a timeout means are part of the measurement, SDK retries are hidden by default,
+and most users need one format that works with local servers too. The cost is that new API features must be added by
+hand.
+
+**No retry on content.** It would bias the sample. An empty answer is a result.
+
+**Reserving the worst case.** Checking the spent total after each reply lets fifty parallel requests pass the cap
+together. Input is bounded by its bytes, output by the token limit, and a timeout is charged as if it had been billed.
+
+**Prices come from the user.** A bundled table goes stale silently, and a wrong price makes the cap wrong.
+
+**Interleaved groups.** If one model were asked in the morning and another in the evening, a change in the service would
+look like a difference between them.
+
+**TOML for studies,** because Python reads it without a dependency. `httpx` is the only dependency.
+
+**JSONL.** Appending a line survives a crash, and any tool can read it.
+
+## Report
+
+**One HTML file** with the data, fonts and script inside, no server and no external request, so it can be archived and
+opened years later. The cost is size: it holds every response. Text from models is inserted as text and never as HTML.
+
+**It opens with one finding and one cell per response.** A count out of a hundred needs no explanation, and each cell
+opens the response behind it. Tables and intervals come after.
+
+**Color has two jobs.** Orange is what repeats or goes wrong, blue is correct, and everything else is gray. The pair was
+checked for the common kinds of color blindness on both backgrounds, and right and wrong also differ by symbol and by
+word.
+
+**The mark** is the report's bar inside a circle: one wide band for the answer that repeats, thinner ones for the rest.
+Two colors, no gradient, and it has to read at 16 pixels. The name is set in Hanken Grotesk Bold.
+
+## Examples
+
+The stories reproduce a published article, and a test compares each extracted field with the output of the article's
+original script. The arithmetic example uses published answers from Llama 3, under the MIT license. The 16 problems were
+picked because they go wrong, and the report says so: a random sample would mostly show correct answers. An earlier
+version used simulated answers. They now live in the tests, where known error rates are useful, because a reader should
+not have to wonder which findings are real.
+
+## Left out of the first version
+
+- Judging correctness with a model, and grouping answers by meaning.
+- Batch APIs and the OpenAI Responses API. Batches would be cheaper for large samples.
+- Inspect's binary `.eval` files. JSON logs work, and Inspect converts between them.
+- Conversations with several turns, tools and images.
+- Power analysis before collecting, beyond the hint in `check`.
