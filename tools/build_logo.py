@@ -13,7 +13,7 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
 ROOT = Path(__file__).resolve().parent.parent
-PAGE = ROOT / "src/ruttenford/page"
+PAGE = ROOT / "src/rottenford/page"
 INK, IVORY = "#141413", "#faf9f5"
 CLAY = {"light": "#b3301f", "dark": "#e0553f"}
 SIZE, BASELINE, LEFT, TRACKING = 62, 63, 104, -1.1
@@ -35,12 +35,12 @@ def wordmark(text: str) -> tuple[str, float]:
 def main() -> None:
     mark = (PAGE / "mark.svg").read_text(encoding="utf-8")
     shapes = mark[mark.index(">") + 1 : mark.rindex("</svg>")]
-    path, right = wordmark("ruttenford")
+    path, right = wordmark("rottenford")
     for theme, ink in (("light", INK), ("dark", IVORY)):
         drawn = shapes.replace(CLAY["light"], CLAY[theme]).replace(INK, ink)
         box = f"0 0 {right + 6:.0f} 88"
         (ROOT / f"docs/images/logo-{theme}.svg").write_text(
-            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{box}" role="img" aria-label="ruttenford">'
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{box}" role="img" aria-label="rottenford">'
             f'<g transform="scale(2.75)">{drawn}</g><path fill="{ink}" d="{path}"/></svg>\n',
             encoding="utf-8",
         )

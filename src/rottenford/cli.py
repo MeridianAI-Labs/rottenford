@@ -30,7 +30,7 @@ EXIT_CODES = """exit codes:
   3  `check`: nothing exceeded, but at least one limit cannot be settled with this data
   4  `run`: some requests are still missing. Run the same command again to continue"""
 
-STARTER = """# ruttenford run {name}
+STARTER = """# rottenford run {name}
 name = "My study"
 samples = 100          # independent responses per prompt and model
 max_usd = 1.00         # the run stops before passing this
@@ -44,11 +44,11 @@ text = "Name a city. Reply with the name only."
 [[prompt]]
 id = "product"
 text = "What is 347 × 286? End with 'Answer: ' and the number."
-expect = "99242"       # makes ruttenford measure errors for this prompt
+expect = "99242"       # makes rottenford measure errors for this prompt
 
 [[model]]
 id = "local"
-provider = "ollama"    # or openai, anthropic, gemini, openrouter... See `ruttenford providers`
+provider = "ollama"    # or openai, anthropic, gemini, openrouter... See `rottenford providers`
 model = "your-model"
 params = {{ max_tokens = 300 }}
 price = {{ input = 0, output = 0 }}   # dollars per million tokens. Copy yours from the provider
@@ -78,12 +78,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="ruttenford",
+        prog="rottenford",
         description="Collect many responses to the same prompts and measure what repeats and what goes wrong.",
         epilog=EXIT_CODES,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("--version", action="version", version=f"ruttenford {__version__}")
+    parser.add_argument("--version", action="version", version=f"rottenford {__version__}")
     commands = parser.add_subparsers(required=True, metavar="COMMAND")
 
     def add(name: str, run: Any, about: str) -> argparse.ArgumentParser:
@@ -188,7 +188,7 @@ def _init(args: argparse.Namespace) -> int:
             f.write(STARTER.format(name=args.study))
     except FileExistsError:
         raise DataError(f"{args.study} already exists") from None
-    print(f"Wrote {args.study}. Edit it, then: ruttenford run {args.study} --dry-run")
+    print(f"Wrote {args.study}. Edit it, then: rottenford run {args.study} --dry-run")
     return 0
 
 

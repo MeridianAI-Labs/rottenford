@@ -93,14 +93,14 @@ def read_rows(path: Path, may_be_cut_off: bool = False) -> Iterator[tuple[int, d
 
 
 def load(path: Path) -> list[Sample]:
-    """Read a ruttenford file. One row per key: a success replaces an earlier error."""
+    """Read a rottenford file. One row per key: a success replaces an earlier error."""
     kept: dict[tuple[str, str, int], Sample] = {}
     for number, row in read_rows(path, may_be_cut_off=True):
         missing = {"prompt_id", "model_id", "index"} - row.keys()
         if missing:
             raise DataError(
                 f"{path}:{number}: missing {', '.join(sorted(missing))}. "
-                "If this file came from another tool, run `ruttenford import` on it first."
+                "If this file came from another tool, run `rottenford import` on it first."
             )
         sample = Sample(**{k: v for k, v in row.items() if k in _FIELDS})
         old = kept.get(sample.key)
@@ -179,7 +179,7 @@ def one_answer_key(samples: Iterable[Sample]) -> None:
             raise DataError(
                 f"prompt {s.prompt_id!r} has responses with different correct answers, such as "
                 f"{keys[s.prompt_id][0]!r} and {s.expect[0]!r}, so it holds more than one question. "
-                "Give each question its own id. In `ruttenford import`, --prompt-field names the column that has it."
+                "Give each question its own id. In `rottenford import`, --prompt-field names the column that has it."
             )
 
 

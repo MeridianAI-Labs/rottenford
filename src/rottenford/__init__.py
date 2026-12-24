@@ -1,6 +1,6 @@
 """Collect many responses to the same prompt and measure what repeats and what goes wrong.
 
-import ruttenford as rf
+import rottenford as rf
 
 samples = rf.from_texts(answers, expect="40")
 report = rf.analyze(samples, [rf.Extractor("answer", "regex", r"(\\d+)$", normalize="number")])

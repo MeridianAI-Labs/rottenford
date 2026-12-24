@@ -1,7 +1,7 @@
 # Methods
 
 Every formula in the report, what it assumes and where it fails. The code is in
-[stats.py](../src/ruttenford/stats.py) and [patterns.py](../src/ruttenford/patterns.py), in the same order.
+[stats.py](../src/rottenford/stats.py) and [patterns.py](../src/rottenford/patterns.py), in the same order.
 
 ## The model
 

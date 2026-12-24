@@ -4,14 +4,14 @@ import re
 
 import pytest
 
-from ruttenford.analyze import analyze, error_kind
-from ruttenford.extract import Extractor
-from ruttenford.gate import FAIL, PASS, UNSETTLED, check
-from ruttenford.judge import Judge
-from ruttenford.patterns import find_patterns
-from ruttenford.render import html, pct, terminal
-from ruttenford.stats import exact_interval, modal_interval
-from ruttenford.store import DataError, Sample
+from rottenford.analyze import analyze, error_kind
+from rottenford.extract import Extractor
+from rottenford.gate import FAIL, PASS, UNSETTLED, check
+from rottenford.judge import Judge
+from rottenford.patterns import find_patterns
+from rottenford.render import html, pct, terminal
+from rottenford.stats import exact_interval, modal_interval
+from rottenford.store import DataError, Sample
 
 WHOLE = Extractor("answer", "whole")
 

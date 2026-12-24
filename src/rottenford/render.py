@@ -121,7 +121,7 @@ def _first(report: dict[str, Any], group: dict[str, Any]) -> dict[str, Any]:
 
 def html(report: dict[str, Any]) -> str:
     """The page carries its own data, styles, fonts and script, and loads nothing from the network."""
-    page = files("ruttenford") / "page"
+    page = files("rottenford") / "page"
     fonts = "".join(
         f'@font-face{{font-family:"{family}";font-weight:{weight};font-display:block;src:url(data:font/woff2;base64,'
         f'{base64.b64encode((page / file).read_bytes()).decode()}) format("woff2")}}'

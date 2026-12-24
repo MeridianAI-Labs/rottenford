@@ -10,11 +10,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: uv tool install .   # the path or address of this project
-      - run: ruttenford run quiz.toml --yes --max-usd 2
+      - run: rottenford run quiz.toml --yes --max-usd 2
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       # 0 within the limits, 1 beyond them, 3 not enough data to say. The last two stop the job.
-      - run: ruttenford check results/quiz.jsonl --study quiz.toml --max-error-rate 0.2
+      - run: rottenford check results/quiz.jsonl --study quiz.toml --max-error-rate 0.2
       - uses: actions/upload-artifact@v4
         if: always()
         with:

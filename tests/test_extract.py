@@ -2,10 +2,10 @@ import re
 
 import pytest
 
-from ruttenford.analyze import analyze
-from ruttenford.extract import Extractor, parse_option
-from ruttenford.judge import Judge
-from ruttenford.store import DataError, Sample
+from rottenford.analyze import analyze
+from rottenford.extract import Extractor, parse_option
+from rottenford.judge import Judge
+from rottenford.store import DataError, Sample
 
 
 def read(extractor, text, stop="stop"):

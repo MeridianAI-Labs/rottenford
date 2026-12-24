@@ -1,6 +1,6 @@
 import pytest
 
-from ruttenford.store import Sample
+from rottenford.store import Sample
 
 
 @pytest.fixture

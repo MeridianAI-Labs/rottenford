@@ -3,7 +3,7 @@
 import csv
 import io
 
-import ruttenford as rf
+import rottenford as rf
 
 
 def test_from_a_list_of_texts_to_a_report():

@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 source = Path(sys.argv[1])
-target = Path(__file__).parent.parent / "src/ruttenford/demo"
+target = Path(__file__).parent.parent / "src/rottenford/demo"
 
 # The prompt table of collect.py, from `A=` up to the line that reads the command line.
 code = (source / "collect.py").read_text(encoding="utf-8")

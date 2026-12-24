@@ -619,7 +619,7 @@ function drawTheme() {
   const now = document.documentElement.dataset.theme || "auto";
   const pick = (theme) => {
     document.documentElement.dataset.theme = theme;
-    try { localStorage.setItem("ruttenford-theme", theme); } catch { /* no storage */ }
+    try { localStorage.setItem("rottenford-theme", theme); } catch { /* no storage */ }
     drawTheme();
   };
   document.getElementById("theme").replaceChildren(...["auto", "light", "dark"].map((theme) => h("button", {

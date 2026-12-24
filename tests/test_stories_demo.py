@@ -10,10 +10,10 @@ from pathlib import Path
 
 import pytest
 
-from ruttenford import stats
-from ruttenford.demo import stories
-from ruttenford.demo.run import DATA
-from ruttenford.store import load
+from rottenford import stats
+from rottenford.demo import stories
+from rottenford.demo.run import DATA
+from rottenford.store import load
 
 EXPECTED = json.loads((Path(__file__).parent / "data/stories_expected.json").read_text(encoding="utf-8"))
 SAMPLES = load(DATA / "stories.jsonl")

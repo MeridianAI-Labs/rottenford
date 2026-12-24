@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from ruttenford.demo.run import arithmetic_report
+from rottenford.demo.run import arithmetic_report
 
 COUNTS = Path(__file__).parent.parent / "benchmarks" / "gsm8k_counts.jsonl"
 

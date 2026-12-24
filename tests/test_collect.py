@@ -6,11 +6,11 @@ import json
 import httpx
 import pytest
 
-from ruttenford.collect import Job, check_ready, collect, plan, plan_labels
-from ruttenford.extract import Extractor
-from ruttenford.providers import parse, request
-from ruttenford.store import DataError, load, spent
-from ruttenford.study import Model, Prompt, Study
+from rottenford.collect import Job, check_ready, collect, plan, plan_labels
+from rottenford.extract import Extractor
+from rottenford.providers import parse, request
+from rottenford.store import DataError, load, spent
+from rottenford.study import Model, Prompt, Study
 
 PAID = {"price": (1.0, 10.0), "params": {"max_tokens": 100}}
 

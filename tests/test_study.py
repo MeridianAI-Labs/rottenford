@@ -2,10 +2,10 @@ from pathlib import Path
 
 import pytest
 
-from ruttenford.cli import STARTER
-from ruttenford.collect import plan
-from ruttenford.store import DataError, Sample
-from ruttenford.study import PROVIDERS, fingerprint, load_study, read_env
+from rottenford.cli import STARTER
+from rottenford.collect import plan
+from rottenford.store import DataError, Sample
+from rottenford.study import PROVIDERS, fingerprint, load_study, read_env
 
 MODEL = '[[model]]\nid = "m"\nmodel = "x"\n'
 PROMPT = '[[prompt]]\nid = "p"\ntext = "Hi"\n'

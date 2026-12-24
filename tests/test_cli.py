@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from ruttenford.cli import main
-from ruttenford.store import load, write_new
+from rottenford.cli import main
+from rottenford.store import load, write_new
 
 
 @pytest.fixture

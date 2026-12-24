@@ -91,7 +91,7 @@ def analyze(
     _common_size(groups, extractors)
     return {
         "schema": SCHEMA,
-        "tool": f"ruttenford {__version__}",
+        "tool": f"rottenford {__version__}",
         "title": title,
         "note": note,
         "level": level,

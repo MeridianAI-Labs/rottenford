@@ -1,4 +1,4 @@
-"""`ruttenford demo stories` and `ruttenford demo arithmetic`."""
+"""`rottenford demo stories` and `rottenford demo arithmetic`."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ STORIES_NOTE = (
 def stories_report() -> dict[str, Any]:
     fields = {"city": "city", "first name": "first_name", "wake-up time": "hour"}
     extractors = [
-        Extractor(name, "python", f"ruttenford.demo.stories:{function}", normalize="none")
+        Extractor(name, "python", f"rottenford.demo.stories:{function}", normalize="none")
         for name, function in fields.items()
     ]
     return analyze(
