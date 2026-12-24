@@ -1,0 +1,11 @@
+name: Question a measure or an interval
+description: A formula that looks wrong, a missing assumption, a case it handles badly
+body:
+  - type: textarea
+    attributes:
+      label: Which measure, and what is the problem?
+    validations: { required: true }
+  - type: textarea
+    attributes:
+      label: How to see it
+      description: A counterexample, a simulation or a reference. Counts are enough, such as 40, 30, 30 out of 100.

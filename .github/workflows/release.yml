@@ -1,0 +1,21 @@
+# Publishes to PyPI when a GitHub release is published. Needs a trusted publisher on PyPI for this file.
+name: Release
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  pypi:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv run --locked pytest -q
+      - run: uv build
+      - run: uv publish
