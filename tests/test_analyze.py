@@ -162,7 +162,7 @@ def test_gate_splits_the_confidence_level(make):
     for i in range(1, 20):
         samples += make(list("abcdefghij") * 10, model=f"m{i}")
     found, level = check(samples, WHOLE, {}, {"max_share": 0.5})
-    assert level == pytest.approx(1 - 0.05 / 20)
+    assert level == pytest.approx(1 - 0.1 / 20)
     assert found[0].result == UNSETTLED, "one group in twenty must clear a higher bar"
 
 
@@ -174,6 +174,25 @@ def test_overall_gate(make):
         verdicts(samples[:100], {"max_error_rate": 0.4}, overall=True)
     with pytest.raises(DataError, match="no expected answer"):
         verdicts(make(["a"] * 9), {"max_error_rate": 0.4})
+
+
+def test_overall_gate_says_what_it_left_out(make):
+    """A model with one prompt, or a prompt with no answers, must not vanish behind a pass."""
+    varied = make(list("abcdefghij") * 10, "x", "ok") + make(list("abcdefghij") * 10, "y", "ok")
+    lone = make(["a"] * 100, "x", "lone")
+    found = {v.where: v.result for v in check(varied + lone, WHOLE, {}, {"max_share": 0.9}, overall=True)[0]}
+    assert found["lone"] == UNSETTLED and found["ok, mean of 2 prompts"] == PASS
+    samples = [s for i in range(19) for s in make(list("abcdefghij") * 5, f"p{i}")] + make([""] * 50, "silent")
+    assert verdicts(samples, {"max_share": 0.9}, overall=True) == [UNSETTLED]
+
+
+def test_gate_rarely_fails_a_model_that_is_within_the_limit(make):
+    rng = random.Random(4)
+    wrong = 0
+    for _ in range(200):
+        samples = make(["2" if rng.random() < 0.05 else "3" for _ in range(10)], expect=["3"])
+        wrong += FAIL in verdicts(samples, {"max_error_rate": 0.05})
+    assert wrong / 200 <= 0.05
 
 
 def test_page_survives_hostile_responses(make):

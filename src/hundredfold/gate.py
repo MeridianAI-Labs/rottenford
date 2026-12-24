@@ -43,17 +43,30 @@ def check(
     """Compare each limit with the interval, not with the estimate.
 
     FAIL when the whole interval is above the limit, pass when none of it is, unsettled otherwise.
-    The confidence level is split over all the verdicts (Bonferroni), so `level` holds for the run.
+    The chance of error is split over all the verdicts (Bonferroni), so `level` holds for the run.
+    Only one kind of error is possible for a verdict: a wrong FAIL when the truth is within the limit,
+    a wrong pass when it is not. So each side of an interval gets the verdict's whole share.
     """
     if not limits:
         raise DataError("give at least one limit, such as --max-share 0.5")
+    if not 0.5 < level < 1:
+        raise DataError("the confidence level must be above 0.5 and below 1")
     quick = analyze(samples, [extractor], judges, level=level, patterns=False, permutations=0, baseline=())
     units = len({g["model"] for g in quick["groups"]}) if overall else len(quick["groups"])
-    each = 1 - (1 - level) / (units * len(limits))
+    each = 1 - 2 * (1 - level) / (units * len(limits))
     report = analyze(samples, [extractor], judges, level=each, patterns=False, permutations=0, baseline=())
-    verdicts = []
+    verdicts: list[Verdict] = []
     if overall and not report["overall"]:
         raise DataError("--overall averages over prompts, and there is only one prompt here")
+    if overall:
+        averaged = {row["model"] for row in report["overall"]}
+        for model in dict.fromkeys(g["model"] for g in report["groups"]):
+            if model not in averaged:
+                reason = "this model answered a single prompt, so there is no mean to check"
+                verdicts += [
+                    Verdict(model, METRICS[option][1], limit, None, None, UNSETTLED, reason)
+                    for option, limit in limits.items()
+                ]
     rows = report["overall"] if overall else report["groups"]
     for row in rows:
         field = row if overall else row["fields"][extractor.name]
@@ -72,7 +85,10 @@ def check(
                 verdicts.append(Verdict(where, label, limit, None, None, UNSETTLED, "nothing to measure"))
                 continue
             value, (lo, hi) = measured.get("share", measured.get("value")), measured["ci"]
-            if lo > limit:
+            if overall and measured["prompts"] < row["prompts"]:
+                skipped = row["prompts"] - measured["prompts"]
+                result, reason = UNSETTLED, f"{skipped} of {row['prompts']} prompts gave nothing to measure"
+            elif lo > limit:
                 result, reason = FAIL, "the whole interval is above the limit"
             elif missing > max_missing:
                 result, reason = (
@@ -86,6 +102,6 @@ def check(
                 if name == "top" and not overall:
                     size = samples_to_settle(field["top"]["count"], n, limit, each)
                     if size:
-                        reason += f". About {size} responses would settle it if the share holds"
+                        reason += f". {size} responses would have about an even chance of settling it"
             verdicts.append(Verdict(where, label, limit, value, (lo, hi), result, reason))
     return verdicts, each

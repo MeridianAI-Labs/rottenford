@@ -374,7 +374,10 @@ def _check(args: argparse.Namespace) -> int:
     ]
     print("\n".join(table(("result", "group", "measured", "interval", "limit", "why"), rows)))
     if len(verdicts) > 1:
-        print(f"\nEach interval is at {100 * each:.2f}%, so that all {len(verdicts)} hold at {args.level:.0%}.")
+        print(
+            f"\nEach interval is at {100 * each:.2f}%, so that the chance of any wrong verdict in these "
+            f"{len(verdicts)} stays near {1 - args.level:.0%} or below."
+        )
     results = {v.result for v in verdicts}
     if FAIL in results:
         return 1
