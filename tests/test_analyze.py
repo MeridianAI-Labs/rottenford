@@ -1,0 +1,197 @@
+import json
+import random
+import re
+
+import pytest
+
+from hundredfold.analyze import _error_kind, analyze
+from hundredfold.extract import Extractor
+from hundredfold.gate import FAIL, PASS, UNSETTLED, check
+from hundredfold.patterns import find_patterns
+from hundredfold.render import html, pct, terminal
+from hundredfold.stats import modal_interval, wilson
+from hundredfold.store import DataError
+
+WHOLE = Extractor("answer", "whole")
+
+
+def only(report):
+    return report["groups"][0]["fields"]["answer"]
+
+
+def test_missing_answers_stay_in_the_denominator(make):
+    f = only(analyze(make(["a"] * 6 + ["b"] * 2 + ["", ("a", "length")]), [WHOLE]))
+    assert f["missing"] == {"empty": 1, "cut off": 1} and f["answered"] == 8
+    assert f["top"]["share"] == 0.6 and f["top"]["share_of_answered"] == 0.75
+    assert f["top"]["share_if_missing_agree"] == 0.8
+    assert f["top"]["ci"] == modal_interval(6, 10)
+    assert f["agreement"]["value"] == pytest.approx((30 + 2) / 90)
+
+
+def test_errors_are_kept_apart_from_non_answers(make):
+    texts = ["3"] * 10 + ["2"] * 20 + ["7", "8"] + ["", ("2", "length"), ("no", "refusal")]
+    g = analyze(make(texts, expect=["3"]), [WHOLE])["groups"][0]
+    e = g["fields"]["answer"]["errors"]
+    assert (e["right"], e["wrong"], e["no_answer"]) == (10, 22, 3)
+    assert e["rate"]["value"] == pytest.approx(22 / 32) and e["rate"]["ci"] == wilson(22, 32)
+    assert e["right_of_all"]["value"] == pytest.approx(10 / 35)
+    assert [(w["text"], w["count"]) for w in e["wrong_answers"]] == [("2", 20), ("7", 1), ("8", 1)]
+    assert e["repeated"] == 20 and e["kind"] == "systematic" and e["top_is_wrong"]
+    assert (g["cut_off"], g["refused"]) == (1, 1)
+
+
+def test_kinds_of_error():
+    def kind(counts):
+        return _error_kind(*modal_interval(max(counts), sum(counts)))
+
+    assert kind([40, 2, 1]) == "systematic"
+    assert kind([34, 33, 33]) == "recurring", "three errors that keep coming back are not scattered"
+    assert kind([2] + [1] * 60) == "scattered"
+    assert kind([2, 1]) == "unsettled"
+
+
+def test_top_is_wrong_needs_a_clear_winner(make):
+    e = only(analyze(make(["2", "2", "3", "3"], expect=["3"]), [WHOLE]))["errors"]
+    assert not e["top_is_wrong"]
+
+
+def test_comparisons_use_the_right_baseline(make):
+    samples = []
+    for prompt in ("x", "y"):
+        for model, answer in (("m1", "a"), ("m2", "b")):
+            samples += make([answer] * 30, prompt, model)
+    r = analyze(samples, [WHOLE], permutations=99)
+    names = [
+        tuple((r["groups"][c[k]]["prompt"], r["groups"][c[k]]["model"]) for k in ("baseline", "group"))
+        for c in r["comparisons"]
+    ]
+    assert names == [(("x", "m1"), ("x", "m2")), (("y", "m1"), ("y", "m2"))]
+    c = r["comparisons"][0]
+    assert c["cross_agreement"] == 0 and c["p"] == 0.01 and c["top"]["difference"] == 0
+    r = analyze(samples, [WHOLE], baseline=["x"], permutations=9)
+    assert len(r["comparisons"]) == 2
+    with pytest.raises(DataError, match="baseline"):
+        analyze(samples, [WHOLE], baseline=["nope"])
+
+
+def test_distinct_answers_are_compared_at_one_size(make):
+    r = analyze(make(list("abcdefghij") * 5, model="big") + make(list("abcdefghij"), model="small"), [WHOLE])
+    big, small = (g["fields"]["answer"]["distinct"] for g in r["groups"])
+    assert big["at_common_size"]["m"] == small["at_common_size"]["m"] == 10
+    assert big["at_common_size"]["expected"] < big["seen"] == small["at_common_size"]["expected"] == 10
+
+
+def test_overall_weighs_prompts_equally(make):
+    samples = make(["3"] * 90 + ["2"] * 10, "x", expect=["3"]) + make(["3"] * 5 + ["2"] * 5, "y", expect=["3"])
+    (o,) = analyze(samples, [WHOLE])["overall"]
+    assert o["prompts"] == 2 and o["error_rate"]["value"] == pytest.approx(0.3)
+    assert o["error_rate"]["ci_like_these"] is None
+
+
+def test_notes_flag_unusual_groups(make):
+    samples = make(["a"] * 40, params={"temperature": 0, "seed": 1})
+    samples[0].model_returned, samples[1].model_returned = "v1", "v2"
+    samples[2].status = "error"
+    notes = " ".join(analyze(samples, [WHOLE])["groups"][0]["notes"])
+    for word in ("more than one model", "Temperature was 0", "same seed", "1 requests failed"):
+        assert word in notes
+
+
+def test_patterns_find_what_was_planted_and_measure_it_elsewhere():
+    rng = random.Random(5)
+    words = [f"{a}{b}" for a in "bdfgklmnprst" for b in ("alo", "eri", "umi", "oda", "ist")]
+
+    def text(i):
+        body = " ".join(rng.choices(words, k=25))
+        return f"{body.capitalize()}. " + ("Then the silver heron landed near Marta Vale. " if i % 2 else "")
+
+    texts = [text(i) for i in range(200)]
+    found = find_patterns(texts, "Tell me about a bird")
+    best = {f["text"]: f for f in found["found"]}
+    assert "silver heron landed near marta vale" in best or "silver heron landed" in " ".join(best)
+    name = best["Marta Vale"]
+    assert name["kind"] == "name" and name["n"] == 100 and name["ci"][0] < 0.5 < name["ci"][1]
+    truth = sum("Marta Vale" in t for t in texts)
+    assert len(name["responses"]) == truth == 100
+
+
+def test_one_habit_is_listed_once():
+    texts = [f"Let me check this carefully. The answer has {i} parts" for i in range(60)]
+    found = [f["text"] for f in find_patterns(texts)["found"] if "carefully" in f["text"]]
+    assert len(found) == 1
+
+
+def test_patterns_leave_out_the_prompt_and_need_a_sample():
+    texts = [f"In the year 2100 there was item{i} and thing{i}" for i in range(60)]
+    found = find_patterns(texts, "Write about the year 2100")["found"]
+    assert all(f["text"] not in ("year", "2100", "year 2100") for f in found)
+    assert find_patterns(texts[:19])["too_few"]
+
+
+def test_patterns_do_not_overstate_noise():
+    """No phrase is planted. The held-out share of what the search picked must not be inflated."""
+    rng = random.Random(9)
+    words = [f"word{chr(97 + i)}{chr(97 + j)}" for i in range(20) for j in range(20)]
+    texts = [" ".join(rng.sample(words, 60)) for _ in range(200)]  # Every word has a true share of 15%.
+    found = [f for f in find_patterns(texts)["found"] if f["kind"] == "word"]
+    assert len(found) == 10
+    assert sum(f["share"] for f in found) / len(found) == pytest.approx(0.15, abs=0.04)
+    assert all(f["ci"][0] <= 0.15 <= f["ci"][1] for f in found)
+
+
+def verdicts(samples, limits, **more):
+    return [v.result for v in check(samples, WHOLE, {}, limits, **more)[0]]
+
+
+def test_gate_has_three_results(make):
+    assert verdicts(make(["a"] * 90 + ["b"] * 10), {"max_share": 0.5}) == [FAIL]
+    assert verdicts(make(["a"] * 55 + ["b"] * 45), {"max_share": 0.5}) == [UNSETTLED]
+    assert verdicts(make(list("abcdefghij") * 10), {"max_share": 0.5}) == [PASS]
+    assert verdicts(make(["2"] * 30 + ["3"] * 70, expect=["3"]), {"max_error_rate": 0.1}) == [FAIL]
+    assert verdicts(make(["a"] * 90 + ["b"] * 10), {"max_agreement": 0.5}) == [FAIL]
+
+
+def test_missing_answers_cannot_buy_a_pass(make):
+    assert verdicts(make(list("abcdefghij") * 5 + [""] * 50), {"max_share": 0.5}) == [UNSETTLED]
+    assert verdicts(make(list("abcdefghij") * 5 + [""] * 50), {"max_share": 0.5}, max_missing=0.6) == [PASS]
+
+
+def test_gate_splits_the_confidence_level(make):
+    samples = make(["a"] * 62 + ["b"] * 38, model="m0")
+    assert verdicts(samples, {"max_share": 0.5}) == [FAIL]
+    for i in range(1, 20):
+        samples += make(list("abcdefghij") * 10, model=f"m{i}")
+    found, level = check(samples, WHOLE, {}, {"max_share": 0.5})
+    assert level == pytest.approx(1 - 0.05 / 20)
+    assert found[0].result == UNSETTLED, "one group in twenty must clear a higher bar"
+
+
+def test_overall_gate(make):
+    samples = make(["2"] * 50 + ["3"] * 50, "x", expect=["3"]) + make(["3"] * 100, "y", expect=["3"])
+    assert verdicts(samples, {"max_error_rate": 0.4}, overall=True) == [PASS]
+    assert verdicts(samples, {"max_error_rate": 0.1}, overall=True) == [FAIL]
+    with pytest.raises(DataError, match="only one prompt"):
+        verdicts(samples[:100], {"max_error_rate": 0.4}, overall=True)
+    with pytest.raises(DataError, match="no expected answer"):
+        verdicts(make(["a"] * 9), {"max_error_rate": 0.4})
+
+
+def test_page_survives_hostile_responses(make):
+    evil = "</script><script>alert(1)</script><img src=x onerror=alert(1)> __DATA__ \u2028 <!--"
+    r = analyze(make([evil] * 3), [WHOLE], title="<b>&")
+    page = html(r)
+    assert page.count("<script") == 2 and "<img" not in page and "<title>&lt;b>&amp;</title>" in page
+    data = re.search(r'id="data">(.*?)</script>', page, re.S)[1]
+    assert json.loads(data)["responses"][0]["text"] == evil
+    assert "http://" not in page.replace("http://www.w3.org/2000/svg", "") and "https://" not in page
+
+
+def test_terminal_summary_mentions_what_matters(make):
+    text = terminal(analyze(make(["2"] * 30 + ["3"] * 10 + [""], expect=["3"]), [WHOLE], note="Made up."))
+    for part in ("NOTE: Made up.", "systematic", "2 (30 of 30)", "empty 1"):
+        assert part in text
+    assert terminal(analyze(make([""] * 3), [WHOLE]))
+
+
+def test_percentages_do_not_round_away_the_difference():
+    assert [pct(x) for x in (0, 0.004, 0.5, 0.996, 1)] == ["0%", "<1%", "50%", ">99%", "100%"]

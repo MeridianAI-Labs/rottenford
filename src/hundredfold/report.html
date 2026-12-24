@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+:root{color-scheme:light;--bg:#fff;--panel:#f6f6f4;--ink:#191919;--soft:#5f5f5c;--line:#dededa;--focus:#257de0;--focus-wash:#e4effc;--other:#b9b9b4;--bad:#c93637;--bad-wash:#fbe6e6;--good:#0b7a1d;--none:#8a8a86;--mark:#cce3fd}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#191919;--panel:#232322;--ink:#efefef;--soft:#a5a5a1;--line:#3a3a38;--focus:#338ced;--focus-wash:#1b2f47;--other:#6d6d69;--bad:#eb6263;--bad-wash:#452323;--good:#3fc255;--none:#8a8a86;--mark:#1b4a7d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif}
+main{max-width:1240px;margin:0 auto;padding:40px 32px 96px}
+h1{font-size:34px;line-height:1.15;letter-spacing:-.02em;font-weight:650;margin:0;text-wrap:balance}
+h2{font-size:21px;line-height:1.25;letter-spacing:-.01em;font-weight:650;margin:0}
+h3{font-size:15px;font-weight:650;margin:0 0 10px}
+p{margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.soft{color:var(--soft)}
+.meta{margin-top:8px;color:var(--soft)}
+.banner{margin-top:20px;padding:12px 16px;background:var(--panel);border-radius:8px;max-width:86ch}
+section{margin-top:52px}
+.bar-head{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;margin-bottom:6px}
+.lead{max-width:78ch;color:var(--soft);margin:6px 0 18px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.seg{display:inline-flex;background:var(--panel);border-radius:8px;padding:3px}
+.seg button{border:0;background:none;padding:5px 12px;border-radius:6px}
+.seg button[aria-pressed=true]{background:var(--bg);box-shadow:0 1px 2px #0002;font-weight:600}
+select,input[type=search]{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 10px}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--soft);margin:0 0 12px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.hatch{background:repeating-linear-gradient(135deg,var(--none) 0 1.5px,transparent 1.5px 5px)}
+/* Overview */
+.grid{display:grid;grid-template-columns:minmax(150px,1.1fr) minmax(220px,2.4fr) minmax(190px,1.35fr) 118px 92px 74px;column-gap:20px;align-items:center}
+.grid.judged{grid-template-columns:minmax(150px,1.1fr) minmax(220px,2.4fr) minmax(190px,1.35fr) 104px 118px 74px}
+.head{font-size:13px;color:var(--soft);padding:0 10px 8px;border-bottom:1px solid var(--line);align-items:end}
+.head .r,.row .r{text-align:right}
+.row{width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:9px 10px;font-variant-numeric:tabular-nums}
+.row:hover{background:var(--panel)}
+.row[aria-current=true]{background:var(--focus-wash)}
+.row .name{display:block;font-weight:600;overflow-wrap:anywhere;line-height:1.3}
+.row .sub{display:block;font-size:13px;color:var(--soft);overflow-wrap:anywhere;line-height:1.3}
+.dist{display:flex;gap:2px;height:22px}
+.dist i{display:block;min-width:0;border-radius:2px}
+.dist i:first-child{border-radius:4px 2px 2px 4px}.dist i:last-child{border-radius:2px 4px 4px 2px}
+.whisk{position:relative;height:14px;margin-top:3px;background:linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat}
+.whisk b{position:absolute;top:6px;height:2px;background:var(--ink)}
+.whisk u{position:absolute;top:2px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--focus);box-shadow:0 0 0 2px var(--bg)}
+.whisk.bad u{background:var(--bad)}
+.kind{font-size:13px}
+.more{margin-top:12px;border:1px solid var(--line);background:none;border-radius:7px;padding:6px 14px}
+/* Detail */
+.ask{font:17px/1.5 Charter,"Iowan Old Style",Georgia,serif;max-width:74ch;margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.notes{margin:14px 0 0;padding:0;list-style:none}
+.notes li{padding-left:22px;position:relative}
+.notes li:before{content:"!";position:absolute;left:0;top:3px;width:15px;height:15px;border-radius:50%;background:var(--ink);color:var(--bg);font:700 11px/15px system-ui;text-align:center}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:24px 32px;margin:24px 0 34px;padding:0}
+.facts dt{color:var(--soft)}
+.facts dd{margin:0}
+.facts .n{font-size:28px;line-height:1.2;font-weight:650;letter-spacing:-.02em;margin:2px 0}
+.facts .why{font-size:13px;color:var(--soft)}
+.two{display:grid;grid-template-columns:minmax(300px,5fr) minmax(0,7fr);gap:40px}
+.ans{width:100%;display:grid;grid-template-columns:18px minmax(90px,1.2fr) 1.5fr 44px;gap:10px;align-items:center;border:0;background:none;text-align:left;padding:4px 6px;border-radius:6px;font-variant-numeric:tabular-nums}
+.ans:hover{background:var(--panel)}
+.ans[aria-pressed=true]{background:var(--focus-wash)}
+.ans .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ans .b{height:12px;border-radius:0 4px 4px 0;min-width:2px}
+.ans .c{text-align:right}
+.ok{color:var(--good);font-weight:700}.no{color:var(--bad);font-weight:700}
+.reader{max-height:640px;overflow:auto;border-top:1px solid var(--line)}
+.resp{padding:14px 4px;border-bottom:1px solid var(--line)}
+.resp header{display:flex;gap:10px;font-size:13px;color:var(--soft);margin-bottom:3px}
+.resp p{font:16px/1.55 Charter,"Iowan Old Style",Georgia,serif;white-space:pre-wrap;overflow-wrap:anywhere}
+mark{background:var(--mark);color:inherit;border-radius:2px;padding:0 1px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th{font-weight:400;font-size:13px;color:var(--soft);text-align:left;vertical-align:bottom;padding:0 14px 8px 0;border-bottom:1px solid var(--line)}
+td{padding:8px 14px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td.num{white-space:nowrap}
+.row .soft{white-space:nowrap}
+td button{border:0;background:none;padding:0;text-align:left;text-decoration:underline;text-decoration-color:var(--other);text-underline-offset:3px}
+td button[aria-pressed=true]{background:var(--focus-wash);text-decoration-color:var(--focus)}
+.sub2{margin-top:44px}
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{fill:var(--soft);font-size:12px}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:6px;font-size:13px;max-width:320px;overflow-wrap:anywhere}
+details{border-top:1px solid var(--line);padding:12px 0}
+details:last-child{border-bottom:1px solid var(--line)}
+summary{font-weight:600;cursor:pointer}
+details p{max-width:78ch;margin-top:8px}
+@media (max-width:900px){
+ main{padding:28px 16px 64px}h1{font-size:27px}
+ .head{display:none!important}
+ .grid,.grid.judged{grid-template-columns:1fr 1fr;row-gap:8px}
+ .grid>:nth-child(1),.grid>:nth-child(2),.grid>:nth-child(3){grid-column:1/-1}
+ .row .r{text-align:left;font-size:13px}
+ .row .r[data-l]:before{content:attr(data-l) " ";color:var(--soft)}
+ .two{grid-template-columns:1fr;gap:28px}.reader{max-height:none}
+}
+@media print{.tools,.more{display:none}.reader{max-height:none}}
+</style>
+</head>
+<body>
+<main id="app"><noscript>This report needs JavaScript. The same numbers are in the JSON output.</noscript></main>
+<div id="tip" hidden></div>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+"use strict";
+const R = JSON.parse(document.getElementById("data").textContent);
+const app = document.getElementById("app"), tip = document.getElementById("tip");
+// Response text only ever enters the page through text nodes, never as HTML.
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "style") e.style.cssText = v;
+    else if (k === "tip") hover(e, v);
+    else e.setAttribute(k, v);
+  }
+  e.append(...kids.flat(9).filter((k) => k !== null && k !== undefined && k !== false));
+  return e;
+}
+function hover(e, text) {
+  e.addEventListener("pointermove", (ev) => {
+    tip.textContent = typeof text === "function" ? text(ev) : text;
+    tip.hidden = !tip.textContent;
+    tip.style.left = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px";
+    tip.style.top = (ev.clientY + 34 > innerHeight ? ev.clientY - 40 : ev.clientY + 16) + "px";
+  });
+  e.addEventListener("pointerleave", () => { tip.hidden = true; });
+}
+const pct = (x) => x > 0 && x < .01 ? "<1%" : x > .99 && x < 1 ? ">99%" : Math.round(100 * x) + "%";
+const span = (ci) => `${pct(ci[0])} to ${pct(ci[1])}`;
+const num = (x) => x < 100 ? x.toFixed(1) : String(Math.round(x));
+const signed = (x) => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.round(Math.abs(100 * x));
+const short = (t, n) => { t = String(t).replace(/\s+/g, " "); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
+const plural = (n, one, many) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
+const G = R.groups, level = +(100 * R.level).toFixed(2) + "%";
+const manyPrompts = new Set(G.map((g) => g.prompt)).size > 1, manyModels = new Set(G.map((g) => g.model)).size > 1;
+const label = (g) => manyPrompts && manyModels ? `${g.prompt} · ${g.model}` : manyPrompts ? g.prompt : g.model;
+const S = { field: R.fields[0].name, group: 0, follow: null, pattern: null, sort: "file", find: "", all: false, answers: false, shown: 20, baseline: 0 };
+const F = (g) => g.fields[S.field];
+const judged = () => G.some((g) => F(g).errors);
+const rate = (g) => F(g).errors && F(g).errors.rate;
+
+function mostCommon() {
+  const n = new Map();
+  for (const g of G) for (const a of F(g).answers) n.set(a.key, (n.get(a.key) || 0) + a.count);
+  return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+function textOf(key) {
+  for (const g of G) { const a = F(g).answers.find((x) => x.key === key); if (a) return a.text; }
+  return key;
+}
+function wrongKeys(g) { return new Set((F(g).errors?.wrong_answers || []).map((a) => a.key)); }
+
+// Each block is one distinct answer, so a habit is one wide block and scattered answers are slivers.
+function distribution(g) {
+  const f = F(g), wrong = wrongKeys(g), isJudged = !!f.errors, bar = h("div", { class: "dist", "aria-hidden": "true" });
+  let rare = 0, rareN = 0;
+  const list = isJudged ? [...f.answers].sort((a, b) => wrong.has(a.key) - wrong.has(b.key)) : f.answers;
+  const colorOf = (a) => isJudged ? (wrong.has(a.key) ? "var(--bad)" : "var(--focus)") : a.key === S.follow ? "var(--focus)" : "var(--other)";
+  for (const a of list) {
+    if (a.count / f.n < .006 && a.key !== S.follow) { rare += a.count; rareN++; continue; }
+    bar.append(h("i", { style: `flex:${a.count};background:${colorOf(a)}`, tip: `${short(a.text, 80)}: ${a.count} of ${f.n}` }));
+  }
+  if (rare) bar.append(h("i", { style: `flex:${rare};opacity:.55;background:repeating-linear-gradient(90deg,${isJudged ? "var(--bad)" : "var(--other)"} 0 2px,transparent 2px 3px)`, tip: `${rareN} rarer answers: ${rare} of ${f.n}` }));
+  const none = f.n - f.answered;
+  if (none) bar.append(h("i", { class: "hatch", style: `flex:${none}`, tip: `No answer: ${Object.entries(f.missing).map(([k, v]) => `${k} ${v}`).join(", ")}` }));
+  return bar;
+}
+function whisker(value, ci, bad) {
+  return h("div", { class: "whisk" + (bad ? " bad" : ""), "aria-hidden": "true" },
+    h("b", { style: `left:${100 * ci[0]}%;width:${100 * (ci[1] - ci[0])}%` }), h("u", { style: `left:${100 * value}%` }));
+}
+const KIND = { systematic: "Most are the same error", recurring: "A few errors recur", scattered: "Scattered", unsettled: "Too few to tell", none: "" };
+
+function overview() {
+  const j = judged(), sorts = [["file", "Original order"], ["share", "Most repeated first"]].concat(j ? [["error", "Highest error rate first"]] : []);
+  let rows = G.map((g, i) => [g, i]).filter(([g]) => (g.prompt + " " + g.model).toLowerCase().includes(S.find.toLowerCase()));
+  if (S.sort === "share") rows.sort((a, b) => (F(b[0]).top?.share ?? -1) - (F(a[0]).top?.share ?? -1));
+  if (S.sort === "error") rows.sort((a, b) => (rate(b[0])?.value ?? -1) - (rate(a[0])?.value ?? -1));
+  const total = rows.length; if (!S.all) rows = rows.slice(0, 30);
+  const m = F(G[0]).distinct.at_common_size.m;
+  const sec = h("section", {}, h("div", { class: "bar-head" }, h("h2", {}, G.length === 1 ? "The answers" : "Every group"), h("div", { class: "tools" },
+    R.fields.length > 1 && h("div", { class: "seg", role: "group", "aria-label": "Answer to compare" }, R.fields.map((f) => h("button", { "aria-pressed": String(f.name === S.field), onclick: () => { S.field = f.name; S.follow = mostCommon(); S.pattern = null; draw(); } }, f.name))),
+    G.length > 8 && h("input", { type: "search", placeholder: "Find a group", "aria-label": "Find a group", value: S.find, oninput: (e) => { const at = e.target.selectionStart; S.find = e.target.value; draw(); const box = document.querySelector("input[type=search]"); box.focus(); box.setSelectionRange(at, at); } }),
+    G.length > 1 && h("select", { "aria-label": "Order", onchange: (e) => { S.sort = e.target.value; draw(); } }, sorts.map(([v, t]) => h("option", { value: v, selected: v === S.sort ? "" : null }, t))))),
+    h("p", { class: "lead" }, "Each bar holds all the responses of one group. Each block is one distinct answer, so one wide block means the same answer kept coming back. Select a row to read its responses."),
+    h("div", { class: "key" }, j ? [h("span", {}, h("i", { style: "background:var(--focus)" }), "Correct"), h("span", {}, h("i", { style: "background:var(--bad)" }), "Wrong, one block per distinct answer")]
+      : [S.follow !== null && h("span", {}, h("i", { style: "background:var(--focus)" }), short(textOf(S.follow), 50)), h("span", {}, h("i", { style: "background:var(--other)" }), "Other answers")],
+      G.some((g) => F(g).n > F(g).answered) && h("span", {}, h("i", { class: "hatch" }), "No answer")),
+    h("div", { class: "grid head" + (j ? " judged" : "") }, h("span", {}, "Group"), h("span", {}, "Responses"), h("span", {}, j ? `Error rate, ${level} interval` : `Most common answer, ${level} interval`),
+      j ? h("span", {}, "Errors") : h("span", { class: "r" }, "Effective answers"), j ? h("span", { class: "r" }, "Most common answer") : h("span", { class: "r" }, `Distinct in ${m}`), h("span", { class: "r" }, "No answer")));
+  for (const [g, i] of rows) {
+    const f = F(g), t = f.top, e = f.errors, r = rate(g);
+    const middle = e ? (r ? [h("span", {}, h("strong", {}, pct(r.value)), h("span", { class: "soft" }, `  ${span(r.ci)}`)), whisker(r.value, r.ci, true)] : [h("span", { class: "soft" }, "None could be judged")])
+      : t ? [h("span", {}, h("strong", {}, short(t.text, 16)), ` ${pct(t.share)}`, h("span", { class: "soft" }, `  ${span(t.ci)}`)), whisker(t.share, t.ci)] : [h("span", { class: "soft" }, "No answers")];
+    const eff = f.effective;
+    sec.append(h("button", { class: "row grid" + (j ? " judged" : ""), "aria-current": String(i === S.group), onclick: () => { S.group = i; S.pattern = null; S.shown = 20; S.answers = false; draw(); document.getElementById("detail").scrollIntoView({ block: "start" }); } },
+      h("span", {}, h("span", { class: "name" }, manyPrompts ? g.prompt : g.model), manyPrompts && manyModels && h("span", { class: "sub" }, g.model)),
+      distribution(g), h("span", {}, middle),
+      j ? h("span", { class: "kind" }, e ? KIND[e.kind] : "") : h("span", { class: "r", "data-l": "Effective answers" }, eff ? (eff.value === null ? `over ${num(eff.ci[0])}` : num(eff.value)) : ""),
+      j ? h("span", { class: "r", "data-l": "Most common" }, t ? short(t.text, 14) : "") : h("span", { class: "r", "data-l": `Distinct in ${m}` }, num(f.distinct.at_common_size.expected ?? 0)),
+      h("span", { class: "r", "data-l": "No answer" }, f.n - f.answered || "0")));
+  }
+  if (total > rows.length) sec.append(h("button", { class: "more", onclick: () => { S.all = true; draw(); } }, `Show all ${total} groups`));
+  return sec;
+}
+
+function byModel() {
+  const rows = R.overall.filter((o) => o.field === S.field);
+  if (!rows.length || !judged()) return null;
+  const cell = (x) => x ? [h("td", { class: "num" }, h("strong", {}, pct(x.value)), ` (${span(x.ci)})`), h("td", { class: "num" }, x.ci_like_these ? span(x.ci_like_these) : "needs 10 prompts")] : [h("td", {}, "–"), h("td", {}, "–")];
+  return h("section", {}, h("h2", {}, "By model"), h("p", { class: "lead" }, "Means over prompts, every prompt weighing the same. The first interval is about these prompts only. The second treats them as a random sample of similar prompts, so it is wider."),
+    h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, ["Model", "Prompts", "Mean error rate", "For prompts like these", "Mean share of the top answer", "Prompts where most errors are the same", "Responses without an answer"].map((t) => h("th", {}, t)))),
+      h("tbody", {}, rows.map((o) => h("tr", {}, h("td", { class: "num" }, h("strong", {}, o.model)), h("td", { class: "num" }, o.prompts), cell(o.error_rate), h("td", { class: "num" }, o.top ? `${pct(o.top.value)} (${span(o.top.ci)})` : "–"), h("td", { class: "num" }, o.error_kinds.systematic || 0), h("td", { class: "num" }, Object.entries(o.missing).map(([k, v]) => `${k} ${v}`).join(", ") || "0")))))));
+}
+
+function fact(name, value, why) { return h("div", {}, h("dt", {}, name), h("dd", {}, h("div", { class: "n" }, value), h("div", { class: "why" }, why))); }
+
+function detail() {
+  const g = G[S.group], f = F(g), t = f.top, a = f.agreement, eff = f.effective, d = f.distinct, e = f.errors, facts = [];
+  if (e && e.rate) {
+    facts.push(fact("Wrong answers", pct(e.rate.value), `${e.wrong} of ${e.wrong + e.right} judged. ${level} interval ${span(e.rate.ci)}.`));
+    if (e.wrong) {
+      const w = e.wrong_answers[0];
+      facts.push(fact("Most repeated error", short(w.text, 22), `${w.count} of the ${plural(e.wrong, "wrong answer", "wrong answers")}. ${{ systematic: "Most errors are this same error.", recurring: "Some errors keep coming back, and none is the majority.", scattered: "No single error accounts for a fifth of them.", unsettled: "Too few errors to say whether one dominates." }[e.kind]}`));
+    }
+  }
+  if (t) facts.push(fact("Most common answer", short(t.text, 26), `${t.count} of ${f.n}, ${pct(t.share)}. ${level} interval ${span(t.ci)}.${t.tied > 1 ? ` Tied with ${t.tied - 1} more.` : ""}${e && e.top_is_wrong ? " This answer is wrong, so a majority vote would be too." : ""}`));
+  if (a) facts.push(fact("Two responses match", pct(a.value), `Chance that two different responses give the same answer. ${level} interval ${span(a.ci)}, approximate.`));
+  if (eff && !e) facts.push(fact("Effective answers", eff.value === null ? `over ${num(eff.ci[0])}` : num(eff.value), `As varied as this many equally likely answers. Interval ${num(eff.ci[0])} to ${eff.ci[1] ? num(eff.ci[1]) : "no upper limit"}.`));
+  if (!e) facts.push(fact("Distinct answers", d.seen, `${d.once} seen only once. More responses would find more${d.next_is_known === null ? "." : `: the next one has about a ${pct(d.next_is_known)} chance of repeating a known answer.`}`));
+  if (f.target) facts.push(fact(f.target.text, pct(f.target.share), `${f.target.count} of ${f.n}. You named this answer. Wilson interval ${span(f.target.ci)}, valid if you chose it before seeing the data.`));
+  const missing = Object.entries(f.missing);
+  if (missing.length) facts.push(fact("No answer", f.n - f.answered, `${missing.map(([k, v]) => `${k} ${v}`).join(", ")}. ${e ? "Not counted as wrong." : `If all of them agreed with the top answer, its share would be ${t ? pct(t.share_if_missing_agree) : "–"}.`}`));
+  const spec = R.fields.find((x) => x.name === S.field), returned = Object.keys(g.model_returned);
+  return h("section", { id: "detail" }, h("h2", {}, label(g)), g.text && h("p", { class: "ask" }, g.text),
+    h("p", { class: "meta" }, `${plural(g.n, "response", "responses")}${g.from ? `, ${g.from.slice(0, 10)}${g.to.slice(0, 10) !== g.from.slice(0, 10) ? " to " + g.to.slice(0, 10) : ""}` : ""}${returned.length ? `. Model reported by the API: ${returned.join(", ")}` : ""}${Object.keys(g.params).length ? `. Settings: ${JSON.stringify(g.params)}` : ""}${g.cost_usd ? `. Cost $${g.cost_usd.toFixed(4)}` : ""}.`),
+    e && e.expect.length > 0 && h("p", { class: "meta" }, `Accepted answer: ${e.expect.join(" or ")}.`),
+    spec.by_model && h("p", { class: "meta" }, `“${S.field}” was read from each response by the model ${spec.by_model}. Its mistakes count here as answers.`),
+    g.notes.length > 0 && h("ul", { class: "notes" }, g.notes.map((n) => h("li", {}, n))),
+    h("dl", { class: "facts" }, facts), h("div", { class: "two" }, answers(g, f), reader(g, f)), patterns(g));
+}
+
+function answers(g, f) {
+  const wrong = wrongKeys(g), isJudged = !!f.errors, list = S.answers ? f.answers : f.answers.slice(0, 14), max = f.answers[0]?.count || 1;
+  const pick = (key) => () => { S.follow = S.follow === key && !S.pattern ? null : key; S.pattern = null; S.shown = 20; draw(); };
+  const color = (a) => isJudged ? (wrong.has(a.key) ? "var(--bad)" : "var(--focus)") : a.key === S.follow ? "var(--focus)" : "var(--other)";
+  return h("div", {}, h("h3", {}, "Answers"), list.map((a) => h("button", { class: "ans", "aria-pressed": String(!S.pattern && a.key === S.follow), onclick: pick(a.key), title: a.text },
+    isJudged ? h("span", { class: wrong.has(a.key) ? "no" : "ok", "aria-label": wrong.has(a.key) ? "wrong" : "correct" }, wrong.has(a.key) ? "✗" : "✓") : h("span"), h("span", { class: "t" }, short(a.text, 120)), h("span", {}, h("span", { class: "b", style: `display:block;width:${100 * a.count / max}%;background:${color(a)}` })), h("span", { class: "c" }, a.count))),
+    Object.entries(f.missing).map(([k, v]) => h("button", { class: "ans", "aria-pressed": String(S.follow === "\u0000" + k), onclick: pick("\u0000" + k) }, h("span"), h("span", { class: "t soft" }, `No answer: ${k}`), h("span", {}, h("span", { class: "b hatch", style: `display:block;width:${100 * v / max}%` })), h("span", { class: "c" }, v))),
+    f.answers.length > list.length && h("button", { class: "more", onclick: () => { S.answers = true; draw(); } }, `Show all ${f.answers.length} answers`));
+}
+
+function highlighted(text, needle, whole) {
+  if (!needle) return [text];
+  let at = -1, size = needle.length;
+  if (whole) { // A pattern: its words may be split by punctuation or line breaks.
+    const words = needle.split(" ").map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/'/g, "['’]"));
+    const m = text.match(new RegExp("(?<![\\p{L}\\d])" + words.join("[^\\p{L}\\d]+") + "(?![\\p{L}\\d])", "iu"));
+    if (m) { at = m.index; size = m[0].length; }
+  } else at = text.lastIndexOf(needle) >= 0 && F(G[S.group]).errors ? text.lastIndexOf(needle) : text.indexOf(needle);
+  return at < 0 || size >= text.length ? [text] : [text.slice(0, at), h("mark", {}, text.slice(at, at + size)), text.slice(at + size)];
+}
+
+function reader(g, f) {
+  const all = R.responses.slice(g.responses[0], g.responses[1]), has = f.answers.some((a) => a.key === S.follow) || (S.follow || "").startsWith("\u0000") && f.missing[S.follow.slice(1)];
+  let list = all, what = "All responses";
+  if (S.pattern) { list = S.pattern.responses.map((i) => all[i]); what = `Responses with “${S.pattern.text}”`; }
+  else if (has) {
+    list = all.filter((r) => { const v = r.answers[S.field]; return S.follow.startsWith("\u0000") ? v.missing === S.follow.slice(1) : v.key === S.follow; });
+    what = S.follow.startsWith("\u0000") ? `No answer: ${S.follow.slice(1)}` : `Responses that say “${short(textOf(S.follow), 40)}”`;
+  }
+  return h("div", {}, h("div", { class: "bar-head" }, h("h3", {}, `${what}, ${list.length} of ${all.length}`), list !== all && h("button", { class: "more", style: "margin:0 0 8px", onclick: () => { S.follow = null; S.pattern = null; draw(); } }, "Show all")),
+    h("div", { class: "reader", tabindex: "0", role: "region", "aria-label": what }, list.slice(0, S.shown).map((r) => {
+      const v = r.answers[S.field];
+      return h("article", { class: "resp" }, h("header", {}, h("span", {}, `#${r.index + 1}`), r.right !== null && f.errors && h("span", { class: r.right ? "ok" : "no" }, r.right ? "✓ correct" : "✗ wrong"), h("span", {}, v.key === null ? `no answer: ${v.missing}` : short(v.raw, 60))),
+        h("p", {}, r.text ? highlighted(r.text, S.pattern ? S.pattern.text : v.raw, !!S.pattern) : h("em", { class: "soft" }, "(empty)")));
+    }), list.length > S.shown && h("button", { class: "more", onclick: () => { S.shown += 100; draw(); } }, `Show more, ${list.length - S.shown} left`)));
+}
+
+function patterns(g) {
+  const p = g.patterns; if (!p) return null;
+  const others = p.found.some((x) => x.elsewhere !== null);
+  const box = h("div", { class: "sub2" }, h("h3", {}, "Wording that repeats"));
+  if (p.too_few) { box.append(h("p", { class: "lead" }, "Not searched. It takes at least 20 responses.")); return box; }
+  box.append(h("p", { class: "lead" }, `Exploratory. Half of the responses were searched for openings, names, phrases and words that many of them share, leaving out words from the prompt. The shares below come from the other ${p.measured}, which had no part in the choice. Intervals are widened for the ${p.found.length} patterns reported here, out of ${p.searched.toLocaleString("en")} candidates. ${others ? "What sets this group apart from the other models comes first. " : ""}Treat a surprise as a question for a new sample.`));
+  if (!p.found.length) { box.append(h("p", {}, "Nothing was shared by a tenth of the responses.")); return box; }
+  box.append(h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Wording"), h("th", {}, "Type"), h("th", {}, "Share of responses"), h("th", {}, "Interval"), others && h("th", {}, "Other models, same prompt"))),
+    h("tbody", {}, [...p.found].sort((a, b) => (b.share - (b.elsewhere || 0)) - (a.share - (a.elsewhere || 0))).map((x) => h("tr", {}, h("td", {}, h("button", { "aria-pressed": String(S.pattern === x), onclick: () => { S.pattern = S.pattern === x ? null : x; S.shown = 20; draw(); document.querySelector(".two").scrollIntoView({ block: "start" }); } }, x.text)),
+      h("td", {}, x.kind), h("td", { class: "num", style: "min-width:190px" }, h("span", { style: "display:flex;gap:10px;align-items:center" }, h("span", { style: "flex:0 0 120px" }, h("span", { style: `display:block;height:10px;border-radius:0 4px 4px 0;background:var(--focus);width:${100 * x.share}%` })), pct(x.share))), h("td", { class: "num" }, span(x.ci)), others && h("td", { class: "num" }, x.elsewhere === null ? "–" : pct(x.elsewhere))))))));
+  return box;
+}
+
+function curve() {
+  if (judged() || G.every((g) => g.n < 5)) return null;
+  const W = 900, H = 300, L = 44, B = 34, Rr = 170, maxN = Math.max(...G.map((g) => g.n)), top = Math.max(...G.map((g) => F(g).distinct.seen), 1);
+  const step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find((s) => top / s <= 5) || Math.ceil(top / 5), maxY = Math.ceil(top / step) * step;
+  const X = (n) => L + (W - L - Rr) * n / maxN, Y = (v) => H - B - (H - B - 12) * v / maxY, NS = "http://www.w3.org/2000/svg";
+  const s = (tag, props, text) => { const e = document.createElementNS(NS, tag); for (const k in props) e.setAttribute(k, props[k]); if (text !== undefined) e.textContent = text; return e; };
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Distinct answers expected at each sample size" });
+  for (let v = 0; v <= maxY; v += step) svg.append(s("line", { x1: L, x2: W - Rr, y1: Y(v), y2: Y(v), stroke: "var(--line)" }), s("text", { x: L - 8, y: Y(v) + 4, "text-anchor": "end" }, v));
+  for (let i = 0; i <= 4; i++) { const n = Math.round(maxN * i / 4); svg.append(s("text", { x: X(n), y: H - B + 18, "text-anchor": "middle" }, n)); }
+  svg.append(s("text", { x: (L + W - Rr) / 2, y: H, "text-anchor": "middle" }, "responses"));
+  const line = (g) => s("path", { d: "M" + F(g).distinct.curve.map(([n, v]) => `${X(n).toFixed(1)} ${Y(v).toFixed(1)}`).join("L"), fill: "none", "stroke-width": 2, "stroke-linejoin": "round", stroke: G.indexOf(g) === S.group ? "var(--focus)" : "var(--other)" });
+  G.filter((_, i) => i !== S.group).forEach((g) => svg.append(line(g)));
+  const g = G[S.group], last = F(g).distinct.curve.at(-1); svg.append(line(g));
+  if (last) svg.append(s("circle", { cx: X(last[0]), cy: Y(last[1]), r: 5, fill: "var(--focus)", stroke: "var(--bg)", "stroke-width": 2 }));
+  const dot = s("circle", { r: 4, fill: "var(--ink)", visibility: "hidden" }); svg.append(dot);
+  hover(svg, (ev) => {
+    const box = svg.getBoundingClientRect(), x = (ev.clientX - box.left) * W / box.width, y = (ev.clientY - box.top) * H / box.height; let best = null;
+    G.forEach((q) => F(q).distinct.curve.forEach(([n, v]) => { const d = Math.hypot(X(n) - x, Y(v) - y); if (!best || d < best.d) best = { d, q, n, v }; }));
+    if (!best || best.d > 40) { dot.setAttribute("visibility", "hidden"); return ""; }
+    dot.setAttribute("cx", X(best.n)); dot.setAttribute("cy", Y(best.v)); dot.setAttribute("visibility", "visible");
+    return `${label(best.q)}: ${num(best.v)} distinct in ${best.n}`;
+  });
+  svg.append(s("text", { x: X(last ? last[0] : 0) + 10, y: Y(last ? last[1] : 0) + 4, style: "fill:var(--ink)" }, short(label(g), 26)));
+  return h("section", {}, h("h2", {}, "Distinct answers grow with the sample"), h("p", { class: "lead" }, "Average number of distinct answers in a random subset of each size. Compare groups at the same number of responses, never by their totals. A curve still rising means that the sample has not seen everything the group can say. The selected group is blue."), h("div", { style: "max-width:900px" }, svg));
+}
+
+function comparisons() {
+  const rows = R.comparisons.filter((c) => c.field === S.field); if (!rows.length) return null;
+  const j = rows.some((c) => c.error_rate), change = (x) => h("td", { class: "num" }, x ? [h("strong", {}, signed(x.difference)), ` (${signed(x.ci[0])} to ${signed(x.ci[1])})`] : "–");
+  return h("section", {}, h("h2", {}, "Comparisons"), h("p", { class: "lead" }, `Second group minus first, in percentage points, with ${level} intervals for each line on its own. “Same distribution” is a permutation test of whether the two groups answer alike, adjusted for the ${rows.length} comparisons in this table (Benjamini–Hochberg). It cannot go below about 0.001.`),
+    h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, [["First"], ["Second"], j && ["Error rate"], ["Share of the top answer"], ["Two responses match"], ["Match across the two groups"], ["Same distribution, adjusted p"]].filter(Boolean).map((t) => h("th", {}, t)))),
+      h("tbody", {}, rows.map((c) => h("tr", {}, h("td", {}, label(G[c.baseline])), h("td", {}, label(G[c.group])), j && change(c.error_rate), change(c.top), change(c.agreement), h("td", { class: "num" }, pct(c.cross_agreement)), h("td", { class: "num" }, c.q < .002 ? "about 0.001" : c.q.toFixed(3))))))));
+}
+
+function reading() {
+  const items = [
+    ["Share of the most common answer", "Count of the top answer over all responses, including those with no answer. The interval allows for the fact that the winner was picked after seeing the data. It misleads when the extraction merges different answers or splits equal ones."],
+    ["Two responses match, and effective answers", "The first is the chance that two different responses agree. The second is one divided by it: 2.0 means as varied as a fair coin. Both weigh common answers heavily and barely notice rare ones. Their interval is approximate."],
+    ["Distinct answers", "This number grows with every response collected. It is only comparable at the same sample size, which is what the “Distinct in” column shows."],
+    ["Errors", "Wrong answers over judged answers. Refusals, empty or cut-off responses and unreadable formats are counted apart. Errors are “the same” when the interval for the most common wrong answer is above half of the errors, and “scattered” when it is below a fifth. Those cuts are conventions."],
+    ["What the intervals assume", "Independent responses from one unchanging model. They say nothing about other prompts, other settings, or a later version of the model."],
+  ];
+  return h("section", {}, h("h2", {}, "How to read this"), h("div", { style: "margin-top:14px" }, items.map(([t, p]) => h("details", {}, h("summary", {}, t), h("p", {}, p)))),
+    h("p", { class: "meta" }, `Made with ${R.tool}. ${R.fields.map((f) => `“${f.name}” read by ${f.kind}${f.spec ? `: ${f.spec}` : ""}, compared as ${f.normalize === "none" ? "exact text" : f.normalize === "number" ? "numbers" : "text ignoring case and outer punctuation"}`).join(". ")}.`));
+}
+
+function draw() {
+  const active = document.activeElement?.closest?.(".reader") ? null : scrollY;
+  const total = R.responses.length;
+  app.replaceChildren(...[h("header", {}, h("h1", {}, R.title), h("p", { class: "meta" }, `${plural(total, "response", "responses")} in ${plural(G.length, "group", "groups")}. A group is one prompt sent to one model many times.`), R.note && h("p", { class: "banner" }, R.note)),
+    byModel(), overview(), detail(), curve(), comparisons(), reading()].filter(Boolean));
+  if (active !== null) scrollTo(0, active);
+}
+S.follow = mostCommon();
+if (judged()) { S.group = G.reduce((b, g, i) => (rate(g)?.value ?? -1) > (rate(G[b])?.value ?? -1) ? i : b, 0); S.follow = F(G[S.group]).top?.key ?? null; }
+draw();
+</script>
+</body>
+</html>
