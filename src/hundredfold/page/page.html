@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<link rel="icon" href="data:image/svg+xml;base64,__ICON__">
+<style>__STYLE__</style>
+<script>
+// Before the first paint, so a saved dark theme never flashes white.
+try { document.documentElement.dataset.theme = localStorage.getItem("hundredfold-theme") || "auto"; } catch { /* no storage */ }
+</script>
+</head>
+<body>
+<header class="top">
+  <span class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true">__MARK__</svg>
+    hundredfold
+  </span>
+  <nav id="nav" aria-label="Sections"></nav>
+  <div id="theme" class="segmented" role="group" aria-label="Theme"></div>
+</header>
+<main id="app"><noscript>This report needs JavaScript. The same numbers are in the JSON output.</noscript></main>
+<div id="tip" role="status" hidden></div>
+<script type="application/json" id="data">__DATA__</script>
+<script>__SCRIPT__</script>
+</body>
+</html>

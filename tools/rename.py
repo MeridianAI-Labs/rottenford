@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SKIP = {".git", ".venv", "dist", "results", "__pycache__"}
-TEXT = {".py", ".toml", ".md", ".yml", ".html", ".cff", ".lock", ".json", ".jsonl"}
+TEXT = {".py", ".toml", ".md", ".yml", ".html", ".cff", ".lock", ".json", ".jsonl", ".js", ".css"}
 
 
 def main() -> None:
@@ -26,7 +26,7 @@ def main() -> None:
             if old in text:
                 path.write_text(text.replace(old, new), encoding="utf-8")
     (ROOT / "src" / old).rename(ROOT / "src" / new)
-    print(f"Renamed {old} to {new}. The images in docs/ still show the old name.")
+    print(f"Renamed {old} to {new}. The images in docs/images/ still show the old name.")
     subprocess.run(["uv", "sync"], cwd=ROOT, check=True)
 
 

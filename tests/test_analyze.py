@@ -199,7 +199,7 @@ def test_page_survives_hostile_responses(make):
     evil = "</script><script>alert(1)</script><img src=x onerror=alert(1)> __DATA__ \u2028 <!--"
     r = analyze(make([evil] * 3), [WHOLE], title="<b>&")
     page = html(r)
-    assert page.count("<script") == 2 and "<img" not in page and "<title>&lt;b>&amp;</title>" in page
+    assert page.count("<script") == 3 and "<img" not in page and "<title>&lt;b>&amp;</title>" in page
     data = re.search(r'id="data">(.*?)</script>', page, re.S)[1]
     assert json.loads(data)["responses"][0]["text"] == evil
     assert "http://" not in page.replace("http://www.w3.org/2000/svg", "") and "https://" not in page

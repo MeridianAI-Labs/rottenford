@@ -3,9 +3,9 @@
 from ..extract import Extractor
 
 NOTE = (
-    "Real answers from Llama 3 to 16 of the 127 GSM8K problems in Large Language Monkeys (Brown et al., 2024): "
-    "the ones the 8B model gets wrong most often. They were chosen because they go wrong, so these error rates "
-    "say nothing about GSM8K as a whole."
+    "Real answers from Llama 3 to 16 of the 127 GSM8K problems in Large Language Monkeys (Brown et al., 2024). "
+    "They were picked because the 8B model fails them most, so these rates say nothing about GSM8K as a whole. "
+    "One of the questions, payroll, can be read in two ways."
 )
 
 

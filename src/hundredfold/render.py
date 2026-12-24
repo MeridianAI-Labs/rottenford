@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import base64
 import json
+import re
 from collections.abc import Sequence
 from importlib.resources import files
 from typing import Any
@@ -118,11 +120,27 @@ def _first(report: dict[str, Any], group: dict[str, Any]) -> dict[str, Any]:
 
 
 def html(report: dict[str, Any]) -> str:
-    """The page carries its own data, styles and script, and loads nothing from the network."""
+    """The page carries its own data, styles, fonts and script, and loads nothing from the network."""
+    page = files("hundredfold") / "page"
+    fonts = "".join(
+        f'@font-face{{font-family:"{family}";font-weight:{weight};font-display:block;src:url(data:font/woff2;base64,'
+        f'{base64.b64encode((page / file).read_bytes()).decode()}) format("woff2")}}'
+        for family, weight, file in (
+            ("Hanken Grotesk", "400 700", "hanken-grotesk.woff2"),
+            ("Literata", "400", "literata.woff2"),
+        )
+    )
+    mark = (page / "mark.svg").read_text(encoding="utf-8")
     # "<" cannot appear in the data, so no response can close the script element or open a tag.
     data = json.dumps(report, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-    data = data.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
-    title = report["title"].replace("&", "&amp;").replace("<", "&lt;")
-    page = files("hundredfold").joinpath("report.html").read_text(encoding="utf-8")
-    before, after = page.split("__DATA__")
-    return before.replace("__TITLE__", title) + data + after
+    parts = {
+        "TITLE": report["title"].replace("&", "&amp;").replace("<", "&lt;"),
+        "STYLE": fonts + (page / "style.css").read_text(encoding="utf-8"),
+        "MARK": re.sub(r"^<svg[^>]*>|</svg>\s*$", "", mark),
+        "ICON": base64.b64encode(mark.replace("#141413", "#87867f").encode()).decode(),
+        "SCRIPT": (page / "script.js").read_text(encoding="utf-8"),
+        "DATA": data.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029"),
+    }
+    template = (page / "page.html").read_text(encoding="utf-8")
+    # One pass, so that a response containing a placeholder stays as it is.
+    return re.sub(r"__([A-Z]+)__", lambda m: parts[m[1]], template)
