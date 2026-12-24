@@ -1,0 +1,32 @@
+# No right answer here. The question is how often the same choice comes back.
+
+name = "Company names"
+samples = 200
+max_usd = 1.00
+
+[[prompt]]
+id = "plain"
+text = 'Invent a name for a bakery. Reply with JSON: {"name": "...", "reason": "..."}'
+
+[[prompt]]
+id = "unusual"
+text = 'Invent a name for a bakery that nobody else would think of. Reply with JSON: {"name": "...", "reason": "..."}'
+
+[[model]]
+id = "local"
+provider = "openai"
+base_url = "http://localhost:11434/v1"
+model = "your-model"
+params = { max_tokens = 300 }
+price = { input = 0, output = 0 }
+
+[[extract]]
+name = "name"
+json = "name"
+
+# A reading done by a model. It is billed, comes after the responses, and the report marks it.
+#
+# [[extract]]
+# name = "theme"
+# model = "What is the name mainly about: family, place, ingredient, pun or other? Reply with one word."
+# reader = "local"

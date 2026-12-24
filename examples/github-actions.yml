@@ -1,0 +1,22 @@
+# Copy to .github/workflows/ and adapt. The first step spends money on every run.
+name: Repeated answers
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv tool install .   # the path or address of this project
+      - run: hundredfold run quiz.toml --yes --max-usd 2
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      # 0 within the limits, 1 beyond them, 3 not enough data to say. The last two stop the job.
+      - run: hundredfold check results/quiz.jsonl --study quiz.toml --max-error-rate 0.2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report
+          path: results/

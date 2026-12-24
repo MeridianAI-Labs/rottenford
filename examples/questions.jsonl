@@ -1,0 +1,6 @@
+{"id": "letters", "text": "How many times does the letter r appear in \"strawberry\"?", "expect": "3"}
+{"id": "product", "text": "What is 347 × 286?", "expect": "99242"}
+{"id": "siblings", "text": "Ana has 3 brothers and 2 sisters. How many sisters does each brother have?", "expect": "3"}
+{"id": "decimals", "text": "Which number is larger, 9.11 or 9.9?", "expect": "9.9"}
+{"id": "bat", "text": "A bat and a ball cost 1.10 dollars. The bat costs 1.00 dollar more than the ball. What does the ball cost, in dollars?", "expect": ["0.05", ".05"]}
+{"id": "clock", "text": "How many degrees are between the hands of a clock at 3:15?", "expect": "7.5"}
