@@ -1,0 +1,129 @@
+"""The commands as a user runs them, including a run against a real HTTP server on this machine."""
+
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import pytest
+
+from hundredfold.cli import main
+from hundredfold.store import load, write_new
+
+
+@pytest.fixture
+def server():
+    class Handler(BaseHTTPRequestHandler):
+        calls = 0
+
+        def do_POST(self):
+            asked = json.loads(self.rfile.read(int(self.headers["content-length"])))
+            type(self).calls += 1
+            question = asked["messages"][-1]["content"]
+            answer = "Answer: 5" if "2 + 2" in question and self.calls % 3 == 0 else "Answer: 4"
+            body = json.dumps(
+                {
+                    "model": asked["model"],
+                    "choices": [{"message": {"content": answer}, "finish_reason": "stop"}],
+                    "usage": {"prompt_tokens": 9, "completion_tokens": 4},
+                }
+            ).encode()
+            self.send_response(200)
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    yield httpd, Handler
+    httpd.shutdown()
+
+
+@pytest.fixture
+def study_file(tmp_path, server, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "q.jsonl").write_text(
+        '{"id": "sum", "text": "2 + 2?", "expect": 4}\n{"id": "sub", "text": "9 - 5?", "expect": 4}\n'
+    )
+    (tmp_path / "quiz.toml").write_text(
+        f"""
+name = "Quiz"
+samples = 30
+max_usd = 1
+prompts = "q.jsonl"
+[[model]]
+id = "fake"
+model = "fake-1"
+base_url = "http://127.0.0.1:{server[0].server_port}/v1"
+params = {{ max_tokens = 10 }}
+price = {{ input = 1, output = 1 }}
+[[extract]]
+regex = 'Answer: (.+)'
+normalize = "number"
+"""
+    )
+    return tmp_path
+
+
+def test_run_report_and_check(study_file, server, capsys):
+    assert main(["run", "quiz.toml", "--dry-run"]) == 0
+    assert server[1].calls == 0 and "60 requests to send" in capsys.readouterr().out
+    assert main(["run", "quiz.toml"]) == 2, "no terminal to confirm on, so nothing is sent"
+    assert server[1].calls == 0
+    capsys.readouterr()
+    assert main(["run", "quiz.toml", "--yes"]) == 0
+    out = capsys.readouterr().out
+    assert "60 collected" in out and "systematic" in out
+    assert (study_file / "results/quiz.html").exists()
+    assert main(["run", "quiz.toml", "--yes"]) == 0
+    assert server[1].calls == 60, "a finished study costs nothing to run again"
+
+    responses = "results/quiz.jsonl"
+    assert main(["report", responses, "--study", "quiz.toml", "--json", "r.json"]) == 0
+    report = json.loads((study_file / "r.json").read_text())
+    assert report["schema"] == 1 and len(report["groups"]) == 2
+    read = ["--extract", "regex:Answer: (.+)"]
+    assert main(["check", responses, *read, "--max-error-rate", "0.9"]) == 0, "expect is stored with the responses"
+    assert main(["check", responses, "--study", "quiz.toml", "--max-error-rate", "0.05"]) == 1
+    assert main(["check", responses, "--study", "quiz.toml", "--max-error-rate", "0.3"]) == 3
+    assert main(["check", responses, "--study", "quiz.toml", "--max-error-rate", "0.3", "--allow-unsettled"]) == 0
+    assert main(["check", responses, "--study", "quiz.toml"]) == 2
+
+
+def test_run_stops_at_the_cap_and_says_so(study_file, server, capsys):
+    assert main(["run", "quiz.toml", "--yes", "--max-usd", "0.0005"]) == 4
+    assert "spending cap" in capsys.readouterr().out and server[1].calls < 60
+
+
+def test_import_then_report(tmp_path, capsys, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    rows = [{"text": t, "llm": "x"} for t in ["Oslo"] * 20 + ["Rome"] * 10]
+    (tmp_path / "raw.jsonl").write_text("\n".join(map(json.dumps, rows)))
+    assert main(["import", "raw.jsonl", "-o", "r.jsonl", "--model-field", "llm"]) == 0
+    assert len(load(tmp_path / "r.jsonl")) == 30
+    assert main(["report", "r.jsonl", "--expect", "Rome", "--target", "Oslo", "--no-patterns"]) == 0
+    assert "67%" in capsys.readouterr().out and (tmp_path / "r.html").exists()
+    assert main(["import", "raw.jsonl", "-o", "r.jsonl"]) == 2, "never overwrites"
+
+
+def test_expect_needs_one_prompt(tmp_path, make, capsys):
+    write_new(tmp_path / "r.jsonl", make(["a"], "p1") + make(["a"], "p2"))
+    assert main(["report", str(tmp_path / "r.jsonl"), "--expect", "a"]) == 2
+    assert "single prompt" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("which", ["stories", "errors"])
+def test_demos(which, tmp_path, capsys):
+    page = tmp_path / "page.html"
+    assert main(["demo", which, "-o", str(page)]) == 0
+    assert page.stat().st_size > 100_000
+    if which == "stories":
+        out = capsys.readouterr().out
+        assert "Rotterdam 94/100" in out and " NO " not in out
+
+
+def test_init_writes_once(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert main(["init"]) == 0 and main(["init"]) == 2
