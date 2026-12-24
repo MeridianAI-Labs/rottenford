@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
@@ -100,6 +100,14 @@ def load(path: Path) -> list[Sample]:
         if old is None or old.status != "ok":
             kept[sample.key] = sample
     return list(kept.values())
+
+
+def from_texts(
+    texts: Iterable[str], prompt: str = "prompt", model: str = "model", expect: str | Sequence[str] = ()
+) -> list[Sample]:
+    """Responses held in memory, all from one prompt and one model. Add lists to analyze several groups."""
+    accepted = [expect] if isinstance(expect, str) else list(expect)
+    return [Sample(prompt, model, i, text=text, expect=accepted) for i, text in enumerate(texts)]
 
 
 def spent(path: Path) -> float:
