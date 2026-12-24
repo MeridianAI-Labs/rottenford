@@ -82,12 +82,16 @@ look like a difference between them.
 **One HTML file** with the data, fonts and script inside, no server and no external request, so it can be archived and
 opened years later. The cost is size: it holds every response. Text from models is inserted as text and never as HTML.
 
-**It opens with one finding and one cell per response.** A count out of a hundred needs no explanation, and each cell
-opens the response behind it. Tables and intervals come after.
+**It opens with findings, not with a score.** For each question: the text, the answer that came back most, the answer
+key, and how often every model gave that answer. Two models making the same mistake is a reason to read the question
+again, so they share a row, and a model that never made it is shown with zero.
 
-**Color has two jobs.** Orange is what repeats or goes wrong, blue is correct, and everything else is gray. The pair was
-checked for the common kinds of color blindness on both backgrounds, and right and wrong also differ by symbol and by
-word.
+**Type and color carry meaning.** The serif is only for text that people or models wrote: questions and responses. Red
+is the repeated or wrong answer, blue is correct, everything else is gray. The pair was checked for the common kinds of
+color blindness on both backgrounds, and right and wrong also differ by symbol and by word.
+
+**Keys come from the environment or a `.env` file.** The tool never writes one, never prints one, and never sends one to
+an address other than the provider it belongs to, unless the study says so.
 
 **The mark** is the report's bar inside a circle: one wide band for the answer that repeats, thinner ones for the rest.
 Two colors, no gradient, and it has to read at 16 pixels. The name is set in Hanken Grotesk Bold.

@@ -14,7 +14,7 @@ hundredfold sends the same prompts many times, or reads the responses you alread
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/report-dark.png">
-  <img src="docs/images/report-light.png" alt="Top of a report. 95 of 100 answers from Llama 3 70B to one problem were the same number, and the answer key has another. A grid shows one cell per response, almost all the same colour.">
+  <img src="docs/images/report-light.png" alt="Top of a report. For each problem: the question, the wrong answer that came back most, the answer key, and a bar per model with how often it gave that answer.">
 </picture>
 
 ## What an average hides
@@ -32,17 +32,17 @@ count the legs and skip the word "pairs". Taking the most common answer would no
   <img src="docs/images/responses-light.png" alt="The farm problem in the report: error rate 78 percent with its interval, the answers 80 and 40 with their counts, and the full text of the responses that said 80.">
 </picture>
 
-Other problems fail differently. In the picture below, a wide orange block is one wrong answer that kept coming back,
+Other problems fail differently. In the picture below, a wide red block is one wrong answer that kept coming back,
 and a comb of thin ones is a new mistake nearly every time.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/groups-dark.png">
-  <img src="docs/images/groups-light.png" alt="One bar per problem and model. Correct answers are blue. Wrong ones are orange, with one block for each distinct answer.">
+  <img src="docs/images/groups-light.png" alt="One bar per problem and model. Correct answers are blue. Wrong ones are red, with one block for each distinct answer.">
 </picture>
 
-A repeated error is not always the model's fault. In the report at the top, 95 of 100 answers give one month's payroll
-where the answer key adds up three months, and the question can be read both ways. The report puts the question next to
-the answers so that you can decide.
+A repeated error is not always the model's fault. In `payroll`, 95 of 100 answers from the 70B model give one month's
+payroll where the answer key adds up three months, and the question can be read both ways. The report puts the question
+next to the answers so that you can decide.
 
 ## Try it without a key
 
@@ -82,8 +82,7 @@ system = "Think as long as you need. End with a line that says 'Answer: ' and on
 
 [[model]]
 id = "local"
-provider = "openai"              # any OpenAI-compatible endpoint, or "anthropic"
-base_url = "http://localhost:11434/v1"
+provider = "ollama"              # or openai, anthropic, gemini, openrouter... see below
 model = "your-model"
 params = { max_tokens = 1000 }
 price = { input = 0, output = 0 }   # dollars per million tokens
@@ -93,6 +92,17 @@ name = "answer"
 regex = 'Answer:\s*(.+)'
 normalize = "number"
 ```
+
+**Keys.** Name a provider and put its key in the environment, or in a `.env` file next to the study:
+
+```sh
+echo "OPENAI_API_KEY=sk-..." >> .env     # keep this file out of git
+hundredfold providers                    # lists all of them and which keys were found
+```
+
+OpenAI, Anthropic, Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI, Together, Fireworks and Ollama are built in. For
+any other OpenAI-compatible address, use `provider = "openai"` with its `base_url` and `api_key_env`. A key is only sent
+to its own provider, and never appears in the results or the report.
 
 - **Stopping and resuming.** Every response is written as it arrives. Run the same command again and it asks only
   for what is missing. If you changed the prompt or the parameters, it refuses to mix old and new responses.
