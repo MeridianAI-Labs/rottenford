@@ -15,7 +15,7 @@ from fontTools.varLib.instancer import instantiateVariableFont
 ROOT = Path(__file__).resolve().parent.parent
 PAGE = ROOT / "src/hundredfold/page"
 INK, IVORY = "#141413", "#faf9f5"
-CLAY = {"light": "#c6613f", "dark": "#d97757"}
+CLAY = {"light": "#b3301f", "dark": "#e0553f"}
 SIZE, BASELINE, LEFT, TRACKING = 62, 63, 104, -1.1
 
 

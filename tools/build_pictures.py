@@ -18,7 +18,7 @@ IMAGES = Path(__file__).resolve().parent.parent / "docs/images"
 
 # Picture: report, section to scroll to, row to select first, height in pixels.
 PICTURES = {
-    "report": ("arithmetic", None, None, 930),
+    "report": ("arithmetic", None, None, 960),
     "groups": ("arithmetic", "groups", None, 1000),
     "responses": ("arithmetic", "responses", "farm-legs Llama-3-70B-Instruct", 900),
     "patterns": ("stories", "patterns", None, 820),
