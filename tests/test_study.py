@@ -2,9 +2,9 @@ from pathlib import Path
 
 import pytest
 
-from hundredfold.cli import STARTER
-from hundredfold.store import DataError
-from hundredfold.study import PROVIDERS, fingerprint, load_study, read_env
+from ruttenford.cli import STARTER
+from ruttenford.store import DataError
+from ruttenford.study import PROVIDERS, fingerprint, load_study, read_env
 
 MODEL = '[[model]]\nid = "m"\nmodel = "x"\n'
 PROMPT = '[[prompt]]\nid = "p"\ntext = "Hi"\n'

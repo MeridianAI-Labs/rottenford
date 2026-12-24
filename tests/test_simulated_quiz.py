@@ -3,8 +3,8 @@
 import pytest
 from simulated_quiz import PLANTED, QUESTIONS, Plan, simulate
 
-from hundredfold.analyze import analyze
-from hundredfold.extract import Extractor
+from ruttenford.analyze import analyze
+from ruttenford.extract import Extractor
 
 
 @pytest.fixture(scope="module")

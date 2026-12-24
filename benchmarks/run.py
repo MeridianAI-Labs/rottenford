@@ -18,8 +18,8 @@ from typing import Any
 
 import numpy as np
 
-from hundredfold.analyze import error_kind
-from hundredfold.stats import agreement_interval, exact_interval, modal_interval, wilson
+from ruttenford.analyze import error_kind
+from ruttenford.stats import agreement_interval, exact_interval, modal_interval, wilson
 
 DRAWS = 200
 SIZES = (10, 25, 100, 400)

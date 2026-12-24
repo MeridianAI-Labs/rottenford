@@ -6,7 +6,7 @@ import math
 import pytest
 from scipy import stats as sp
 
-from hundredfold import stats
+from ruttenford import stats
 
 
 @pytest.mark.parametrize("n", [2, 25, 100, 3000])

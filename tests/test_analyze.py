@@ -4,13 +4,13 @@ import re
 
 import pytest
 
-from hundredfold.analyze import analyze, error_kind
-from hundredfold.extract import Extractor
-from hundredfold.gate import FAIL, PASS, UNSETTLED, check
-from hundredfold.patterns import find_patterns
-from hundredfold.render import html, pct, terminal
-from hundredfold.stats import exact_interval, modal_interval
-from hundredfold.store import DataError
+from ruttenford.analyze import analyze, error_kind
+from ruttenford.extract import Extractor
+from ruttenford.gate import FAIL, PASS, UNSETTLED, check
+from ruttenford.patterns import find_patterns
+from ruttenford.render import html, pct, terminal
+from ruttenford.stats import exact_interval, modal_interval
+from ruttenford.store import DataError
 
 WHOLE = Extractor("answer", "whole")
 

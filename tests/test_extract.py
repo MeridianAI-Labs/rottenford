@@ -2,9 +2,9 @@ import re
 
 import pytest
 
-from hundredfold.extract import Extractor, parse_option
-from hundredfold.judge import Judge
-from hundredfold.store import DataError, Sample
+from ruttenford.extract import Extractor, parse_option
+from ruttenford.judge import Judge
+from ruttenford.store import DataError, Sample
 
 
 def read(extractor, text, stop="stop"):

@@ -11,8 +11,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from hundredfold.demo.run import arithmetic_report, stories_report
-from hundredfold.render import html
+from ruttenford.demo.run import arithmetic_report, stories_report
+from ruttenford.render import html
 
 IMAGES = Path(__file__).resolve().parent.parent / "docs/images"
 

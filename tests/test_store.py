@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from hundredfold.store import Appender, DataError, Sample, import_inspect, import_jsonl, load, spent, write_new
+from ruttenford.store import Appender, DataError, Sample, import_inspect, import_jsonl, load, spent, write_new
 
 DATA = Path(__file__).parent / "data"
 
@@ -84,5 +84,5 @@ def test_import_inspect_log():
 def test_foreign_file_gets_a_hint(tmp_path):
     file = tmp_path / "x.jsonl"
     file.write_text('{"text": "a"}\n')
-    with pytest.raises(DataError, match="hundredfold import"):
+    with pytest.raises(DataError, match="ruttenford import"):
         load(file)

@@ -44,5 +44,5 @@ jobs:
         run: |
           uv venv clean
           uv pip install --python clean dist/*.whl
-          clean/bin/hundredfold demo stories
-          clean/bin/hundredfold demo arithmetic
+          clean/bin/ruttenford demo stories
+          clean/bin/ruttenford demo arithmetic

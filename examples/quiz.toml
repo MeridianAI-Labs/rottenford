@@ -1,7 +1,7 @@
 # A prompt set with known answers.
 #
-#   hundredfold run examples/quiz.toml --dry-run    shows the plan, sends nothing
-#   hundredfold run examples/quiz.toml              asks before sending
+#   ruttenford run examples/quiz.toml --dry-run    shows the plan, sends nothing
+#   ruttenford run examples/quiz.toml              asks before sending
 
 name = "Short quiz"
 samples = 100

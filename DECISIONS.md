@@ -14,8 +14,9 @@ part that matters here is the analysis. Importing Inspect logs keeps that door o
 
 ## Name
 
-`hundredfold`: ask a hundred times. It returned 404 on PyPI on December 23, 2026. Small unrelated projects on GitHub
-share it. `python tools/rename.py newname` changes it everywhere.
+`ruttenford`, after the finding that started it: asked for a morning in the year 2100, one model put 94 of 100 people in Rotterdam.
+Neither PyPI nor GitHub had the name on December 23, 2026.
+`python tools/rename.py newname` changes it everywhere.
 
 ## Statistics
 

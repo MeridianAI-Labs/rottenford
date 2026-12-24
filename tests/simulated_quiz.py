@@ -8,7 +8,7 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass
 
-from hundredfold.store import Sample
+from ruttenford.store import Sample
 
 
 @dataclass(frozen=True)

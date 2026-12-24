@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from hundredfold.cli import main
-from hundredfold.store import load, write_new
+from ruttenford.cli import main
+from ruttenford.store import load, write_new
 
 
 @pytest.fixture

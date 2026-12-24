@@ -6,7 +6,7 @@
     curl -L -o 70B.parquet $BASE/GSM8K_Llama-3-70B-Instruct/test/0000.parquet
     cd .. && uv run --with pyarrow python tools/build_arithmetic_demo.py data
 
-The files are about 145 MB together. Their license and origin are in src/hundredfold/demo/DATA.md.
+The files are about 145 MB together. Their license and origin are in src/ruttenford/demo/DATA.md.
 """
 
 import json
@@ -18,8 +18,8 @@ from typing import Any
 
 import pyarrow.parquet as pq
 
-from hundredfold.demo.arithmetic import extractor
-from hundredfold.store import Sample, write_new
+from ruttenford.demo.arithmetic import extractor
+from ruttenford.store import Sample, write_new
 
 ROOT = Path(__file__).resolve().parent.parent
 SAMPLES = 100
@@ -95,7 +95,7 @@ def main() -> None:
 
     order = list(NAMES.values())
     samples = sorted(small_samples + large_samples, key=lambda s: order.index(s.prompt_id))
-    demo = ROOT / "src/hundredfold/demo/arithmetic.jsonl"
+    demo = ROOT / "src/ruttenford/demo/arithmetic.jsonl"
     demo.unlink(missing_ok=True)
     write_new(demo, samples)
     rows = [json.dumps(groups[p], ensure_ascii=False) for p in sorted(small) for groups in (small, large)]

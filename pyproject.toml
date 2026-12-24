@@ -1,11 +1,11 @@
 [project]
-name = "hundredfold"
+name = "ruttenford"
 version = "0.1.0"
 description = "Collect hundreds of responses to the same prompts and measure what repeats and what goes wrong."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT AND OFL-1.1"
-license-files = ["LICENSE", "src/hundredfold/page/OFL-*.txt"]
+license-files = ["LICENSE", "src/ruttenford/page/OFL-*.txt"]
 authors = [{ name = "Matheus Santos Rodrigues" }]
 keywords = ["llm", "evaluation", "error analysis", "diversity", "repeated sampling"]
 classifiers = [
@@ -20,7 +20,7 @@ dependencies = ["httpx>=0.27,<1"]
 Homepage = "https://meridianpapers.com"
 
 [project.scripts]
-hundredfold = "hundredfold.cli:main"
+ruttenford = "ruttenford.cli:main"
 
 [dependency-groups]
 dev = [
@@ -37,7 +37,7 @@ requires = ["hatchling>=1.26"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/hundredfold"]
+packages = ["src/ruttenford"]
 
 [tool.hatch.build.targets.sdist]
 exclude = ["docs/images"]

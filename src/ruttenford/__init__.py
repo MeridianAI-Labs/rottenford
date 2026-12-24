@@ -1,6 +1,6 @@
 """Collect many responses to the same prompt and measure what repeats and what goes wrong.
 
-import hundredfold as hf
+import ruttenford as hf
 
 samples = hf.from_texts(answers, expect="40")
 report = hf.analyze(samples, [hf.Extractor("answer", "regex", r"(\\d+)$", normalize="number")])

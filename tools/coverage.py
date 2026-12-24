@@ -14,7 +14,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
-from hundredfold.stats import agreement_interval, modal_interval, wilson
+from ruttenford.stats import agreement_interval, modal_interval, wilson
 
 SAMPLES = 4000
 SIZES = (25, 100, 400)

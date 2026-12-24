@@ -1,11 +1,11 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
-  <img src="docs/images/logo-light.svg" alt="hundredfold" width="380">
+  <img src="docs/images/logo-light.svg" alt="ruttenford" width="380">
 </picture>
 
 One answer shows what a language model can say. A hundred answers to the same prompt show what it tends to say.
 
-hundredfold sends the same prompts many times, or reads the responses you already have, and answers two questions:
+ruttenford sends the same prompts many times, or reads the responses you already have, and answers two questions:
 
 - **What repeats?** The most common answer, how often two responses match, how many answers there really are, and
   openings, names and phrases that keep coming back without you naming them first.
@@ -50,8 +50,8 @@ You need Python 3.11 or newer and [uv](https://docs.astral.sh/uv/). From a copy 
 
 ```sh
 uv tool install .
-hundredfold demo arithmetic    # 3,200 real answers from two Llama 3 models: what goes wrong
-hundredfold demo stories       # 1,325 real stories from seven models: what repeats
+ruttenford demo arithmetic    # 3,200 real answers from two Llama 3 models: what goes wrong
+ruttenford demo stories       # 1,325 real stories from seven models: what repeats
 ```
 
 Each command prints a summary and writes one HTML file that works offline, in light and dark. No key and no request to
@@ -60,14 +60,14 @@ any model. Without uv, `pip install .` in a virtual environment does the same.
 The arithmetic answers come from [Large Language Monkeys](https://arxiv.org/abs/2407.21787) (Brown et al., 2024). The
 stories come from the article "Everyone Wakes Up in Rotterdam" ([Meridian](https://meridianpapers.com), 2026), and the
 command prints the article's numbers beside the recomputed ones. Sources and licenses are in
-[DATA.md](src/hundredfold/demo/DATA.md).
+[DATA.md](src/ruttenford/demo/DATA.md).
 
 ## Use it on your own model
 
 ```sh
-hundredfold init study.toml              # a commented file to start from
-hundredfold run study.toml --dry-run     # what would be sent and what it could cost
-hundredfold run study.toml               # collect, then report
+ruttenford init study.toml              # a commented file to start from
+ruttenford run study.toml --dry-run     # what would be sent and what it could cost
+ruttenford run study.toml               # collect, then report
 ```
 
 A study is a TOML file. This one asks six questions a hundred times each
@@ -97,7 +97,7 @@ normalize = "number"
 
 ```sh
 echo "OPENAI_API_KEY=sk-..." >> .env     # keep this file out of git
-hundredfold providers                    # lists all of them and which keys were found
+ruttenford providers                    # lists all of them and which keys were found
 ```
 
 OpenAI, Anthropic, Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI, Together, Fireworks and Ollama are built in. For
@@ -130,9 +130,9 @@ To judge answers, give `expect` (one accepted answer or a list) or `verify` (`"r
 ### Responses you already have
 
 ```sh
-hundredfold import raw.jsonl -o responses.jsonl --text-field output.text --model-field model --expect-field gold
-hundredfold import log.json -o responses.jsonl --format inspect     # a JSON log from Inspect
-hundredfold report responses.jsonl --extract 'answer=regex:Answer: (.+)' --json everything.json --csv numbers.csv
+ruttenford import raw.jsonl -o responses.jsonl --text-field output.text --model-field model --expect-field gold
+ruttenford import log.json -o responses.jsonl --format inspect     # a JSON log from Inspect
+ruttenford report responses.jsonl --extract 'answer=regex:Answer: (.+)' --json everything.json --csv numbers.csv
 ```
 
 ### From Python
@@ -140,7 +140,7 @@ hundredfold report responses.jsonl --extract 'answer=regex:Answer: (.+)' --json 
 ```python
 from pathlib import Path
 
-import hundredfold as hf
+import ruttenford as hf
 
 samples = hf.from_texts(answers, prompt="farm", model="mine", expect="40")  # any list of strings
 report = hf.analyze(samples, [hf.Extractor("answer", "regex", r"(\d+)\D*$", normalize="number")])
@@ -150,12 +150,12 @@ Path("report.html").write_text(hf.html(report), encoding="utf-8")
 Path("numbers.csv").write_text(hf.csv_text(report), encoding="utf-8")  # one row per group, for pandas or R
 ```
 
-`report` is a plain dictionary with every number. The intervals are ordinary functions in `hundredfold.stats`.
+`report` is a plain dictionary with every number. The intervals are ordinary functions in `ruttenford.stats`.
 
 ### In CI
 
 ```sh
-hundredfold check results/quiz.jsonl --study quiz.toml --max-error-rate 0.2 --max-share 0.9
+ruttenford check results/quiz.jsonl --study quiz.toml --max-error-rate 0.2 --max-share 0.9
 ```
 
 The check compares each limit with the whole interval, not with the estimate, so there are three results. It exits
@@ -179,7 +179,7 @@ sample.
 ## How far to trust the numbers
 
 The usual interval for a proportion assumes that you named the answer before seeing the data. The most common answer is
-chosen afterwards, because it is the most common. hundredfold uses an interval that allows for that, with [a
+chosen afterwards, because it is the most common. ruttenford uses an interval that allows for that, with [a
 proof](docs/methods.md#share-of-the-most-common-answer).
 
 To check the measures on real models, [a benchmark](docs/benchmark.md) draws small samples from 2.54 million graded
@@ -246,5 +246,5 @@ prompt set, want a large sample of each, and need to know which answers and whic
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says where things are and what a new measure needs, [DECISIONS.md](DECISIONS.md) why
 they are this way, and [CITATION.cff](CITATION.cff) how to cite. MIT license. The report carries two fonts, [Hanken
-Grotesk](src/hundredfold/page/OFL-hanken-grotesk.txt) and [Literata](src/hundredfold/page/OFL-literata.txt), under the
+Grotesk](src/ruttenford/page/OFL-hanken-grotesk.txt) and [Literata](src/ruttenford/page/OFL-literata.txt), under the
 SIL Open Font License.

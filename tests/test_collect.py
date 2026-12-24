@@ -6,11 +6,11 @@ import json
 import httpx
 import pytest
 
-from hundredfold.collect import check_ready, collect, plan, plan_labels
-from hundredfold.extract import Extractor
-from hundredfold.providers import parse, request
-from hundredfold.store import DataError, load, spent
-from hundredfold.study import Model, Prompt, Study
+from ruttenford.collect import check_ready, collect, plan, plan_labels
+from ruttenford.extract import Extractor
+from ruttenford.providers import parse, request
+from ruttenford.store import DataError, load, spent
+from ruttenford.study import Model, Prompt, Study
 
 PAID = {"price": (1.0, 10.0), "params": {"max_tokens": 100}}
 

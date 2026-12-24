@@ -86,14 +86,14 @@ def read_rows(path: Path) -> Iterator[tuple[int, dict[str, Any]]]:
 
 
 def load(path: Path) -> list[Sample]:
-    """Read a hundredfold file. One row per key: a success replaces an earlier error."""
+    """Read a ruttenford file. One row per key: a success replaces an earlier error."""
     kept: dict[tuple[str, str, int], Sample] = {}
     for number, row in read_rows(path):
         missing = {"prompt_id", "model_id", "index"} - row.keys()
         if missing:
             raise DataError(
                 f"{path}:{number}: missing {', '.join(sorted(missing))}. "
-                "If this file came from another tool, run `hundredfold import` on it first."
+                "If this file came from another tool, run `ruttenford import` on it first."
             )
         sample = Sample(**{k: v for k, v in row.items() if k in _FIELDS})
         old = kept.get(sample.key)

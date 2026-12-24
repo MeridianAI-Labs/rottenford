@@ -3,7 +3,7 @@
 import csv
 import io
 
-import hundredfold as hf
+import ruttenford as hf
 
 
 def test_from_a_list_of_texts_to_a_report():

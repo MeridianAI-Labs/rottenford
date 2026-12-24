@@ -1,6 +1,6 @@
 import pytest
 
-from hundredfold.store import Sample
+from ruttenford.store import Sample
 
 
 @pytest.fixture
