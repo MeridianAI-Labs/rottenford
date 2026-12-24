@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import random
 import signal
+import sys
 import time
 from collections import Counter, deque
 from collections.abc import Callable
@@ -37,9 +39,12 @@ class Job:
 
     @property
     def worst_usd(self) -> float:
-        """A ceiling for one attempt. A token is at least one byte, and output is capped by the API."""
-        text = self.prompt.text + (self.prompt.system or "")
-        return self.model.cost(len(text.encode()) + OVERHEAD_TOKENS, self.model.output_cap or 0)
+        """A ceiling for one attempt. A token is at least one byte, and output is capped by the API.
+
+        The whole body counts, because tool definitions and schemas in the parameters are input too.
+        """
+        size = len(json.dumps(request(self.model, self.prompt, None)[2], ensure_ascii=False).encode(errors="replace"))
+        return self.model.cost(size + OVERHEAD_TOKENS, self.model.output_cap or 0)
 
 
 @dataclass
@@ -86,6 +91,8 @@ def plan(study: Study, out: Path) -> Plan:
     for i in range(study.samples):
         for p in study.prompts:
             for m in study.models:
+                if m.reader_only:
+                    continue
                 old = configs.get((p.id, m.id), "new")
                 if old not in ("new", fingerprint(p, m)):
                     raise DataError(
@@ -205,6 +212,7 @@ async def collect(
     progress: Callable[[Outcome, int], None] | None = None,
 ) -> Outcome:
     keys = check_ready(jobs, cap)
+    loop = asyncio.get_running_loop()
     budget, result = _Budget(cap, already_usd), Outcome()
     stop = asyncio.Event()
     # Where requests are pointless: (model, None) for the whole model, (model, prompt) for one prompt.
@@ -218,6 +226,8 @@ async def collect(
     def interrupted() -> None:
         result.stopped = "interrupted"
         stop.set()
+        loop.remove_signal_handler(signal.SIGINT)
+        print("\nStopping after the replies in flight. Press Ctrl-C again to leave them.", file=sys.stderr)
 
     async def attempt(client: httpx.AsyncClient, job: Job, sample: Sample) -> float | None:
         """One HTTP call. Returns None when finished, or the seconds to wait before another try."""
@@ -240,8 +250,15 @@ async def collect(
             if response.status_code != 200:
                 wrong_setup = response.status_code in (401, 402, 403, 404)
                 raise _Rejected(f"HTTP {response.status_code}: {response.text[:200]}", wrong_setup)
+            data = response.json()
+            if isinstance(data, dict) and (error := data.get("error")):  # Some gateways send errors with status 200.
+                code = error.get("code") if isinstance(error, dict) else None
+                sample.error = f"error {code or ''} in a 200 reply: {json.dumps(error, ensure_ascii=False)[:200]}"
+                if code in RETRY:
+                    return 0.0
+                raise _Rejected(sample.error, code in (401, 402, 403, 404))
             actual = worst  # From here on the call was billed. Replaced once the usage is known.
-            reply = parse(job.model, response.json())
+            reply = parse(job.model, data)
             if reply.input_tokens is not None and reply.output_tokens is not None:
                 actual = job.model.cost(reply.input_tokens, reply.output_tokens)
             sample.status, sample.error, sample.text = "ok", None, reply.text
@@ -251,7 +268,7 @@ async def collect(
         except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as e:
             sample.error = f"{type(e).__name__}: {e}"
             return 0.0
-        except httpx.TransportError as e:
+        except httpx.RequestError as e:
             actual = worst  # The server may have finished and billed a reply that never arrived.
             sample.error = f"{type(e).__name__}: {e}"
             return 0.0
@@ -319,7 +336,6 @@ async def collect(
             if (job.model.id, None) not in dead and (job.model.id, job.prompt_id) not in dead:
                 await run(client, job)
 
-    loop = asyncio.get_running_loop()
     try:
         loop.add_signal_handler(signal.SIGINT, interrupted)
     except (NotImplementedError, RuntimeError, ValueError):

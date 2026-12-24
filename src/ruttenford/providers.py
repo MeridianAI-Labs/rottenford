@@ -38,6 +38,15 @@ def request(model: Model, prompt: Prompt, api_key: str | None) -> tuple[str, dic
     return f"{model.base_url}/chat/completions", headers | model.headers, body
 
 
+def _text(content: Any) -> str:
+    """Some models answer with a list of parts, thinking included. Only the text parts are the answer."""
+    if isinstance(content, list):
+        return "".join(part["text"] for part in content if part["type"] == "text")
+    if content is not None and not isinstance(content, str):
+        raise TypeError(f"content is {type(content).__name__}")
+    return content or ""
+
+
 def parse(model: Model, data: dict[str, Any]) -> Reply:
     """Read a success. Raises KeyError, IndexError or TypeError if the shape is not the expected one."""
     usage = data.get("usage") or {}
@@ -54,7 +63,7 @@ def parse(model: Model, data: dict[str, Any]) -> Reply:
     message = choice["message"]
     refusal = message.get("refusal")
     return Reply(
-        text=message.get("content") or refusal or "",
+        text=_text(message.get("content")) or refusal or "",
         model=data.get("model"),
         stop_reason="refusal" if refusal else choice.get("finish_reason"),
         input_tokens=usage.get("prompt_tokens"),

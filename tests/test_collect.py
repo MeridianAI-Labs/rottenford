@@ -6,7 +6,7 @@ import json
 import httpx
 import pytest
 
-from ruttenford.collect import check_ready, collect, plan, plan_labels
+from ruttenford.collect import Job, check_ready, collect, plan, plan_labels
 from ruttenford.extract import Extractor
 from ruttenford.providers import parse, request
 from ruttenford.store import DataError, load, spent
@@ -143,10 +143,11 @@ def test_cap_holds_with_many_requests_in_flight(tmp_path):
     work = plan(s, out)
     worst = work.jobs[0].worst_usd
     cap = 20.5 * worst
+    tokens_in = round(worst * 1e6 - 100 * 10)
 
     async def handler(r):
         await asyncio.sleep(0.001)
-        return reply(tokens=(12 + 200, 100))
+        return reply(tokens=(tokens_in, 100))
 
     result = go(work, out, handler, cap=cap)
     assert result.stopped == "budget" and result.ok == 20
@@ -247,3 +248,48 @@ def test_anthropic_end_to_end(tmp_path):
     result = go(plan(study(3, [model(provider="anthropic", **PAID)]), out), out, handler, cap=1)
     assert result.ok == 3 and result.usd == pytest.approx(3 * (5 * 1 + 2 * 10) / 1e6)
     assert [s.text for s in load(out)] == ["Oslo"] * 3
+
+
+def test_the_ceiling_counts_tools_and_schemas():
+    small, big = {"max_tokens": 9}, {"max_tokens": 9, "tools": [{"type": "function", "text": "x" * 5000}]}
+    jobs = [Job(Prompt("p", "Hi"), model(price=(1.0, 1.0), params=x), 0, "p", "m") for x in (small, big)]
+    assert jobs[1].worst_usd - jobs[0].worst_usd >= 5000 / 1e6
+
+
+def test_replies_in_parts_and_replies_that_are_not_text(tmp_path):
+    parts = [{"type": "thinking", "thinking": []}, {"type": "text", "text": "Os"}, {"type": "text", "text": "lo"}]
+    out = tmp_path / "r.jsonl"
+    go(plan(study(2), out), out, lambda r: reply(parts))
+    assert [s.text for s in load(out)] == ["Oslo", "Oslo"]
+    other = tmp_path / "o.jsonl"
+    result = go(plan(study(2), other), other, lambda r: reply(7))
+    assert result.ok == 0 and "unexpected response format" in load(other)[0].error
+
+
+def test_an_error_inside_a_200_reply(tmp_path):
+    out, calls = tmp_path / "r.jsonl", []
+
+    def handler(r):
+        calls.append(r)
+        return httpx.Response(200, json={"error": {"code": 429, "message": "slow down"}}) if len(calls) < 3 else reply()
+
+    s = study(2, [model(concurrency=1, **PAID)])
+    result = go(plan(s, out), out, handler, cap=1)
+    assert result.ok == 2 and result.usd == pytest.approx(2 * (5 * 1 + 2 * 10) / 1e6), "failures were not billed"
+    other = tmp_path / "o.jsonl"
+    go(plan(s, other), other, lambda r: httpx.Response(200, json={"error": {"code": 402, "message": "no credit"}}), 1)
+    assert "no credit" in load(other)[0].error
+
+
+def test_odd_bytes_do_not_stop_a_run(tmp_path):
+    out, calls = tmp_path / "r.jsonl", []
+
+    def handler(r):
+        calls.append(r)
+        if len(calls) == 1:
+            raise httpx.DecodingError("bad gzip")
+        body = {"choices": [{"message": {"content": "half \ud83d"}}]}
+        return httpx.Response(200, content=json.dumps(body))
+
+    result = go(plan(study(3, [model(concurrency=1)]), out), out, handler)
+    assert result.ok == 3 and load(out)[0].text == "half ?"
