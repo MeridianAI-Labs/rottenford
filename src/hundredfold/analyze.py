@@ -197,7 +197,7 @@ def _measure(values: list[Value], extractor: Extractor, target: str | None, leve
         out["effective"] = {"value": 1 / value if value else None, "ci": (1 / hi, 1 / lo if lo else None)}
     if target is not None and n:
         k = counts.get(extractor.fold(target), 0)
-        out["target"] = {"text": target, "count": k, "share": k / n, "ci": stats.wilson(k, n, level)}
+        out["target"] = {"text": target, "count": k, "share": k / n, "ci": stats.exact_interval(k, n, level)}
     return out
 
 
@@ -220,8 +220,8 @@ def _errors(
         "right": judged - k,
         "wrong": k,
         "no_answer": n - judged,
-        "rate": None if not judged else {"value": k / judged, "ci": stats.wilson(k, judged, level)},
-        "right_of_all": None if not n else {"value": (judged - k) / n, "ci": stats.wilson(judged - k, n, level)},
+        "rate": _share(k, judged, level),
+        "right_of_all": _share(judged - k, n, level),
         "wrong_answers": [
             {"key": key, "text": written[key], "count": c, "share_of_wrong": c / k} for key, c in wrong.most_common()
         ],
@@ -236,6 +236,10 @@ def _errors(
         out["dominant"] = {"share": top / k, "ci": (lo, hi)}
         out["kind"] = _error_kind(lo, hi)
     return out
+
+
+def _share(k: int, n: int, level: float) -> dict[str, Any] | None:
+    return {"value": k / n, "ci": stats.exact_interval(k, n, level)} if n else None
 
 
 def _error_kind(lo: float, hi: float) -> str:
@@ -351,24 +355,58 @@ def _overall(groups: list[dict[str, Any]], extractors: Sequence[Extractor], leve
         if len(mine) < 2:
             continue
         for e in extractors:
-            fields = [(g, g["fields"][e.name]) for g in mine]
+            fields = [g["fields"][e.name] for g in mine]
             row: dict[str, Any] = {
                 "model": model,
                 "field": e.name,
                 "prompts": len(mine),
                 "responses": sum(g["n"] for g in mine),
             }
-            tops = [(f["top"]["share"], f["top"]["ci"]) for _, f in fields if f["top"]]
-            pairs = [(f["agreement"]["value"], f["agreement"]["ci"]) for _, f in fields if f["agreement"]]
-            rates = [r for _, f in fields if (r := _error_answers(f))]
-            for name, found in (("top", tops), ("agreement", pairs), ("error_rate", rates)):
-                row[name] = None
-                if found:
-                    value, ci = stats.mean_these([v for v, _ in found], [c for _, c in found])
-                    like = stats.mean_like_these([v for v, _ in found], level)
-                    row[name] = {"value": value, "ci": ci, "ci_like_these": like, "prompts": len(found)}
-            kinds = Counter(f["errors"]["kind"] for _, f in fields if "errors" in f)
+            row |= {"top": _mean_top(fields, level), "agreement": _mean_agreement(fields, level)}
+            row["error_rate"] = _mean_error_rate(fields, level)
+            kinds = Counter(f["errors"]["kind"] for f in fields if "errors" in f)
             row["error_kinds"] = dict(kinds)
-            row["missing"] = dict(sum((Counter(f["missing"]) for _, f in fields), Counter()))
+            row["missing"] = dict(sum((Counter(f["missing"]) for f in fields), Counter()))
             out.append(row)
     return out
+
+
+def _mean_top(fields: list[dict[str, Any]], level: float) -> dict[str, Any] | None:
+    found = [f for f in fields if f["top"]]
+    if not found:
+        return None
+    shares, lower = [f["top"]["share"] for f in found], [f["top"]["ci"][0] for f in found]
+    return {
+        "value": sum(shares) / len(shares),
+        "ci": stats.mean_modal_interval(shares, lower, [f["n"] for f in found], level),
+        "ci_like_these": stats.mean_like_these(shares, level, lower),
+        "prompts": len(found),
+    }
+
+
+def _mean_agreement(fields: list[dict[str, Any]], level: float) -> dict[str, Any] | None:
+    found = [f for f in fields if f["agreement"]]
+    if not found:
+        return None
+    values = [f["agreement"]["value"] for f in found]
+    mean = sum(values) / len(values)
+    return {
+        "value": mean,
+        "ci": stats.mean_agreement_interval(mean, [f["n"] for f in found], level),
+        "ci_like_these": stats.mean_like_these(values, level),
+        "prompts": len(found),
+    }
+
+
+def _mean_error_rate(fields: list[dict[str, Any]], level: float) -> dict[str, Any] | None:
+    found = [e for f in fields if (e := f.get("errors")) and e["rate"]]
+    if not found:
+        return None
+    rates = [e["rate"]["value"] for e in found]
+    mean = sum(rates) / len(rates)
+    return {
+        "value": mean,
+        "ci": stats.mean_share_interval(mean, [e["right"] + e["wrong"] for e in found], level),
+        "ci_like_these": stats.mean_like_these(rates, level),
+        "prompts": len(found),
+    }

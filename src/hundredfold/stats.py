@@ -13,7 +13,7 @@ import math
 import random
 from collections import Counter
 from collections.abc import Callable, Hashable, Mapping, Sequence
-from statistics import NormalDist
+from statistics import NormalDist, fmean, stdev
 
 Interval = tuple[float, float]
 
@@ -57,8 +57,8 @@ def _incomplete_beta(a: float, b: float, x: float) -> float:
     return math.exp(log_front) * h / a
 
 
-def binomial_tail(k: int, n: int, p: float) -> float:
-    """P(X >= k) for X ~ Binomial(n, p)."""
+def binomial_tail(k: float, n: float, p: float) -> float:
+    """P(X >= k) for X ~ Binomial(n, p), continued smoothly between whole numbers."""
     if k <= 0:
         return 1.0
     if k > n:
@@ -66,7 +66,7 @@ def binomial_tail(k: int, n: int, p: float) -> float:
     return _incomplete_beta(k, n - k + 1, p)
 
 
-def _check(k: int, n: int, level: float) -> None:
+def _check(k: float, n: float, level: float) -> None:
     if n < 1 or not 0 <= k <= n:
         raise ValueError(f"need 0 <= k <= n and n >= 1, got k={k}, n={n}")
     if not 0 < level < 1:
@@ -74,7 +74,10 @@ def _check(k: int, n: int, level: float) -> None:
 
 
 def wilson(k: int, n: int, level: float = 0.95) -> Interval:
-    """Wilson interval for the share of ONE answer that was named before looking at the data."""
+    """Wilson interval for a share. Close to the stated level on average, below it for rare events.
+
+    The report uses `exact_interval`. This one is here to compare with results published elsewhere.
+    """
     _check(k, n, level)
     z = NormalDist().inv_cdf(0.5 + level / 2)
     p, denom = k / n, 1 + z * z / n
@@ -82,6 +85,19 @@ def wilson(k: int, n: int, level: float = 0.95) -> Interval:
     half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))
     lo = 0.0 if k == 0 else (mid - half) / denom
     hi = 1.0 if k == n else (mid + half) / denom
+    return lo, hi
+
+
+def exact_interval(k: float, n: float, level: float = 0.95) -> Interval:
+    """Clopper-Pearson interval for the share of an event that was named before looking at the data.
+
+    Each side misses at most (1 - level) / 2 of the time, for every n and every true share. Counts
+    may be fractional, which the pooled means below rely on.
+    """
+    _check(k, n, level)
+    tail = (1 - level) / 2
+    lo = 0.0 if k <= 0 else _bisect(lambda p: binomial_tail(k, n, p) >= tail, 0.0, 1.0)
+    hi = 1.0 if k >= n else _bisect(lambda p: 1 - binomial_tail(k + 1, n, p) <= tail, 0.0, 1.0)
     return lo, hi
 
 
@@ -107,8 +123,7 @@ def modal_interval(k: int, n: int, level: float = 0.95) -> Interval:
         lo = 0.0
     else:
         lo = _bisect(lambda p: binomial_tail(k, n, p) >= tail * p, 0.0, (k - 1) / (n - 1))
-    hi = 1.0 if k == n else _bisect(lambda p: 1 - binomial_tail(k + 1, n, p) <= tail, 0.0, 1.0)
-    return lo, hi
+    return lo, exact_interval(k, n, level)[1]
 
 
 def agreement(counts: Sequence[int], n: int) -> float:
@@ -119,23 +134,20 @@ def agreement(counts: Sequence[int], n: int) -> float:
 
 
 def agreement_interval(counts: Sequence[int], n: int, level: float = 0.95) -> Interval:
-    """Approximate interval for agreement: a score interval with the worst-case variance.
+    """Interval for agreement, from the case that makes it hardest to estimate.
 
-    The variance of the estimate depends on sum(p ** 3), which is unknown but never larger than
-    agreement ** 1.5. Using that ceiling needs no tuning and is wider than necessary when many
-    answers share the lead. Coverage was simulated, not proved: see docs/methods.md.
+    For a given agreement, the estimate varies most when one answer has all the repeats and the
+    rest never come up twice. There, agreement is that answer's share squared, so the exact
+    interval for a share answers the question. For other shapes the coverage was simulated, not
+    proved, and the interval is wider than necessary: see docs/methods.md.
     """
-    estimate = agreement(counts, n)
-    z = NormalDist().inv_cdf(0.5 + level / 2)
-    pairs = n * (n - 1) / 2
-
-    def rejected(lam: float) -> bool:
-        variance: float = (2 * (n - 2) * (lam**1.5 - lam * lam) + (lam - lam * lam)) / pairs
-        return (estimate - lam) ** 2 > z * z * variance
-
-    lo = 0.0 if estimate == 0 else _bisect(lambda x: not rejected(x), 0.0, estimate)
-    hi = 1.0 if estimate == 1 else _bisect(rejected, estimate, 1.0)
-    return lo, hi
+    if n < 2:
+        raise ValueError("agreement needs at least two responses")
+    pairs = sum(c * (c - 1) for c in counts)
+    if pairs == 0:
+        return 0.0, exact_interval(1, n, level)[1] ** 2
+    lo, hi = exact_interval((1 + math.sqrt(1 + 4 * pairs)) / 2, n, level)
+    return lo**2, hi**2
 
 
 def expected_distinct(counts: Sequence[int], n: int, m: int) -> float:
@@ -221,27 +233,61 @@ def student_t_quantile(p: float, df: int) -> float:
     return math.sqrt(df * (1 - x) / x)
 
 
-def mean_these(estimates: Sequence[float], intervals: Sequence[Interval]) -> tuple[float, Interval]:
-    """Mean over a fixed set of prompts. The interval covers only the noise of sampling responses."""
-    n = len(estimates)
-    mean = sum(estimates) / n
-    below = math.sqrt(sum((e - lo) ** 2 for e, (lo, _) in zip(estimates, intervals, strict=True))) / n
-    above = math.sqrt(sum((hi - e) ** 2 for e, (_, hi) in zip(estimates, intervals, strict=True))) / n
-    return mean, (max(0.0, mean - below), min(1.0, mean + above))
+def mean_share_interval(mean: float, sizes: Sequence[int], level: float = 0.95) -> Interval:
+    """Interval for the mean of an event's share over a fixed set of prompts, such as an error rate.
+
+    The total count over prompts is a sum of independent yes or no outcomes, whose tails are never
+    heavier than those of one binomial with the same mean (Hoeffding, 1956). With unequal sizes
+    every prompt counts as much as the smallest one, which is conservative in simulations.
+    """
+    n = len(sizes) * min(sizes)
+    return exact_interval(min(mean * n, n), n, level)
 
 
-def mean_like_these(estimates: Sequence[float], level: float = 0.95) -> Interval | None:
+def mean_modal_interval(
+    shares: Sequence[float], lower: Sequence[float], sizes: Sequence[int], level: float = 0.95
+) -> Interval:
+    """Interval for the mean over prompts of the most common answer's share.
+
+    Each observed share is too high on average and averaging does not remove that, so the lower
+    limit is the mean of the prompts' own lower limits. The upper one treats each winner as an
+    answer named in advance, which can only overstate it.
+    """
+    mean = sum(shares) / len(shares)
+    return sum(lower) / len(lower), mean_share_interval(mean, sizes, level)[1]
+
+
+def mean_agreement_interval(mean: float, sizes: Sequence[int], level: float = 0.95) -> Interval:
+    """Approximate interval for mean agreement over a fixed set of prompts.
+
+    A score interval with the largest variance agreement can have, sum(p ** 3) = agreement ** 1.5.
+    """
+    z = NormalDist().inv_cdf(0.5 + level / 2)
+
+    def rejected(x: float) -> bool:
+        spread = x**1.5 - x * x, x - x * x
+        variance = sum((2 * (n - 2) * spread[0] + spread[1]) * 2 / (n * (n - 1)) for n in sizes) / len(sizes) ** 2
+        return bool((mean - x) ** 2 > z * z * variance)
+
+    lo = 0.0 if mean <= 0 else _bisect(lambda x: not rejected(x), 0.0, mean)
+    hi = 1.0 if mean >= 1 else _bisect(rejected, mean, 1.0)
+    return lo, hi
+
+
+def mean_like_these(
+    estimates: Sequence[float], level: float = 0.95, lower: Sequence[float] | None = None
+) -> Interval | None:
     """t interval for the mean over prompts *like* these, treating them as a random sample.
 
-    None below 10 prompts, or when every prompt gave the same value and the spread is unknown.
+    `lower` replaces the estimates in the lower limit when they are biased upward. None below 10
+    prompts, or when every prompt gave the same value and the spread is unknown.
     """
     n = len(estimates)
     if n < 10 or max(estimates) == min(estimates):
         return None
-    mean = sum(estimates) / n
-    sd = math.sqrt(sum((e - mean) ** 2 for e in estimates) / (n - 1))
-    half = student_t_quantile(0.5 + level / 2, n - 1) * sd / math.sqrt(n)
-    return max(0.0, mean - half), min(1.0, mean + half)
+    t = student_t_quantile(0.5 + level / 2, n - 1) / math.sqrt(n)
+    low = lower if lower is not None else estimates
+    return max(0.0, fmean(low) - t * stdev(low)), min(1.0, fmean(estimates) + t * stdev(estimates))
 
 
 def benjamini_hochberg(p_values: Sequence[float]) -> list[float]:

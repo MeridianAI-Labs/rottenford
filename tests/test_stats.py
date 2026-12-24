@@ -28,6 +28,22 @@ def test_wilson_matches_scipy(k, n):
     assert ours == pytest.approx((theirs.low, theirs.high), abs=1e-12)
 
 
+@pytest.mark.parametrize("k,n", [(0, 10), (1, 50), (7, 10), (50, 50)])
+def test_exact_interval_matches_scipy(k, n):
+    theirs = sp.binomtest(k, n).proportion_ci(method="exact")
+    assert stats.exact_interval(k, n) == pytest.approx((theirs.low, theirs.high))
+
+
+def test_exact_interval_holds_for_rare_errors_where_wilson_does_not():
+    """A true error rate of 5% and ten responses, the case that made the CI check fail good models."""
+    chance = [math.comb(10, k) * 0.05**k * 0.95 ** (10 - k) for k in range(11)]
+
+    def misses(interval):
+        return sum(c for k, c in enumerate(chance) if interval(k, 10)[0] > 0.05)
+
+    assert misses(stats.wilson) > 0.08 and misses(stats.exact_interval) <= 0.025
+
+
 def test_modal_interval_upper_limit_is_clopper_pearson():
     for k, n in [(1, 20), (28, 100), (94, 100)]:
         exact = sp.binomtest(k, n).proportion_ci(method="exact")
@@ -108,6 +124,18 @@ def test_agreement_interval_edges():
     assert lo < stats.agreement([20, 20], 40) < hi
 
 
+@pytest.mark.parametrize("n", [25, 100])
+@pytest.mark.parametrize("level", [0.95, 0.995])
+def test_agreement_interval_when_one_answer_dominates(n, level):
+    """Exact misses with one common answer and a tail that never repeats."""
+    intervals = [stats.agreement_interval([k], n, level) for k in range(n + 1)]
+    for p in (0.1, 0.3, 0.5, 0.8, 0.9, 0.95, 0.98):
+        chance = [sp.binom.pmf(k, n, p) for k in range(n + 1)]
+        below = sum(c for c, (lo, _) in zip(chance, intervals, strict=True) if lo > p * p)
+        above = sum(c for c, (_, hi) in zip(chance, intervals, strict=True) if hi < p * p)
+        assert max(below, above) <= (1 - level) / 2
+
+
 def test_rarefaction_against_every_subset():
     answers = "aaaabbbccd"
     for m in (0, 1, 4, 10):
@@ -161,10 +189,29 @@ def test_benjamini_hochberg_matches_scipy():
     assert stats.benjamini_hochberg([]) == []
 
 
-def test_mean_over_prompts():
-    value, ci = stats.mean_these([0.2, 0.4], [(0.1, 0.3), (0.3, 0.6)])
-    assert value == pytest.approx(0.3)
-    assert ci == (pytest.approx(0.3 - math.hypot(0.1, 0.1) / 2), pytest.approx(0.3 + math.hypot(0.1, 0.2) / 2))
+def test_mean_error_rate_pools_equal_prompts():
+    pooled = sp.binomtest(30, 100).proportion_ci(method="exact")
+    assert stats.mean_share_interval(0.3, [50, 50]) == pytest.approx((pooled.low, pooled.high))
+    assert stats.mean_share_interval(0.3, [50, 500]) == stats.mean_share_interval(0.3, [50, 50])
+
+
+@pytest.mark.parametrize("p,n", [([0.05] * 20, 25), ([0.5, 0.5], 100), ([0.9, *[0.01] * 10], 25), ([0.02] * 50, 25)])
+def test_means_over_prompts_hold(p, n):
+    """Twenty prompts with the same truth. The bias of the winner must not survive averaging."""
+    import numpy as np
+
+    prompts, runs = 20, 400
+    draws = np.random.default_rng(5).multinomial(n, p, size=(runs, prompts))
+    lower = [stats.modal_interval(k, n)[0] for k in range(n + 1)]
+    missed_top = missed_agreement = 0
+    for run in draws:
+        tops = run.max(axis=1)
+        lo, hi = stats.mean_modal_interval([k / n for k in tops], [lower[k] for k in tops], [n] * prompts, 0.95)
+        missed_top += not lo <= max(p) <= hi
+        mean = float((run * (run - 1)).sum() / (n * (n - 1) * prompts))
+        lo, hi = stats.mean_agreement_interval(mean, [n] * prompts)
+        missed_agreement += not lo <= sum(q * q for q in p) <= hi
+    assert missed_top / runs <= 0.05 and missed_agreement / runs <= 0.07
 
 
 def test_mean_over_similar_prompts_is_the_usual_t_interval():

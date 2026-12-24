@@ -9,7 +9,7 @@ from hundredfold.extract import Extractor
 from hundredfold.gate import FAIL, PASS, UNSETTLED, check
 from hundredfold.patterns import find_patterns
 from hundredfold.render import html, pct, terminal
-from hundredfold.stats import modal_interval, wilson
+from hundredfold.stats import exact_interval, modal_interval
 from hundredfold.store import DataError
 
 WHOLE = Extractor("answer", "whole")
@@ -33,7 +33,7 @@ def test_errors_are_kept_apart_from_non_answers(make):
     g = analyze(make(texts, expect=["3"]), [WHOLE])["groups"][0]
     e = g["fields"]["answer"]["errors"]
     assert (e["right"], e["wrong"], e["no_answer"]) == (10, 22, 3)
-    assert e["rate"]["value"] == pytest.approx(22 / 32) and e["rate"]["ci"] == wilson(22, 32)
+    assert e["rate"]["value"] == pytest.approx(22 / 32) and e["rate"]["ci"] == exact_interval(22, 32)
     assert e["right_of_all"]["value"] == pytest.approx(10 / 35)
     assert [(w["text"], w["count"]) for w in e["wrong_answers"]] == [("2", 20), ("7", 1), ("8", 1)]
     assert e["repeated"] == 20 and e["kind"] == "systematic" and e["top_is_wrong"]

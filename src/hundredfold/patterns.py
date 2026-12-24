@@ -15,7 +15,7 @@ from collections import Counter
 from collections.abc import Iterable, Sequence
 from typing import Any
 
-from .stats import wilson
+from .stats import exact_interval
 
 MIN_RESPONSES = 20
 KINDS = {"opening": 5, "name": 10, "phrase": 10, "word": 10}
@@ -211,7 +211,7 @@ def find_patterns(texts: Sequence[str], prompt: str = "", level: float = 0.95, s
                 "count": k,
                 "n": len(measure),
                 "share": k / len(measure),
-                "ci": wilson(k, len(measure), corrected),
+                "ci": exact_interval(k, len(measure), corrected),
                 "responses": hits,
                 "gram": list(gram),
             }
