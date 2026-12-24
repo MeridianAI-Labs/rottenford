@@ -23,7 +23,14 @@ Homepage = "https://meridianpapers.com"
 hundredfold = "hundredfold.cli:main"
 
 [dependency-groups]
-dev = ["mypy>=1.13", "pytest>=8", "ruff>=0.8", "scipy>=1.14", "numpy>=2"]
+dev = [
+    "mypy>=1.13",
+    "pytest>=8",
+    "ruff>=0.8",
+    "scipy>=1.14",
+    "numpy>=2",
+    "pytest-xdist>=3.9.0",
+]
 
 [build-system]
 requires = ["hatchling>=1.26"]
@@ -49,3 +56,4 @@ files = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-n auto"
