@@ -214,3 +214,13 @@ def test_terminal_summary_mentions_what_matters(make):
 
 def test_percentages_do_not_round_away_the_difference():
     assert [pct(x) for x in (0, 0.004, 0.5, 0.996, 1)] == ["0%", "<1%", "50%", ">99%", "100%"]
+
+
+def test_a_wrong_answer_that_contains_the_right_one_is_flagged(make):
+    def notes(texts, expect):
+        return " ".join(analyze(make(texts * 30, expect=[expect]), [WHOLE])["groups"][0]["notes"])
+
+    assert "30 of 60 answers marked wrong contain the accepted answer" in notes(
+        ["Paris, France", "Lyon", "Paris"], "Paris"
+    )
+    assert "contain" not in notes(["140", "4.0", "40.5", "400"], "40")

@@ -113,3 +113,25 @@ def test_judges(tmp_path):
     assert judge(even, "Answer: 4") and judge(even, "Answer: 5") is False
     with pytest.raises(DataError, match="verify"):
         Judge(e, verify="maybe")
+
+
+@pytest.mark.parametrize(
+    ("text", "key"),
+    [
+        ("40 pairs", "40"),
+        ("$1,040,000 per month after three months.", "1040000"),
+        ("**$240** per year", "240"),
+        ("-3 degrees", "-3"),
+        ("5.50 dollars", "5.5"),
+        ("3 million", "3 million"),
+        ("10 p.m.", "10 p.m"),
+        ("3 and a half", "3 and a half"),
+        ("6 to 8", "6 to 8"),
+        ("1/2 cup", "1/2 cup"),
+        ("6:40", "6:40"),
+        ("4x", "4x"),
+        ("March 5", "march 5"),
+    ],
+)
+def test_numbers_lose_their_unit_only_when_the_value_stays(text, key):
+    assert read(Extractor("a", "whole", normalize="number"), text).key == key

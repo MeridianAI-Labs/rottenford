@@ -292,6 +292,11 @@ def _attach_labels(study: Study, out: Path) -> None:
 def _analyze_study(study: Study, samples: list[Sample], **options: Any) -> dict[str, Any]:
     settings: dict[str, Any] = {"title": study.name, "note": study.note, "baseline": study.baseline}
     settings |= options
+    prompts = {p.id: i for i, p in enumerate(study.prompts)}  # Replies arrive in any order. Reports follow the study.
+    models = {m.id: i for i, m in enumerate(study.models)}
+    samples = sorted(
+        samples, key=lambda s: (prompts.get(s.prompt_id, len(prompts)), models.get(s.model_id, len(models)))
+    )
     return analyze(samples, study.extractors, study.judges(), **settings)
 
 

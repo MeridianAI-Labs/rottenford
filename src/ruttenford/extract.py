@@ -17,6 +17,12 @@ from .store import REFUSED, TRUNCATED, DataError, Sample
 
 KINDS = ("whole", "regex", "json", "python", "model")
 MISSING = ("refused", "empty", "cut off", "wrong format", "not labeled")
+# "$1,200 per month" is 1200. "3 million", "3 and a half", "10 pm" and "6 to 8" stay whole, because the words matter.
+_WITH_UNIT = re.compile(
+    r"[$€£]?\s*([-−+]?\s*[$€£]?\s*\d[\d,]*(?:\.\d+)?)\s?%?(?![\d/:^*+×x=–-])(?=\W|$)"
+    r"(?!.*\d)(?!.*\b(?:hundred|thousand|million|billion|trillion|dozen|k|m|bn|half|quarter|thirds?|[ap]\.?m)\b).{0,60}",
+    re.I | re.S,
+)
 _EDGE = " \t\"'“”‘’`*_.,;:!"
 
 
@@ -38,7 +44,8 @@ class Extractor:
     spec: str = ""
     """The pattern, the dotted JSON path, "file.py:function", or the instructions for a model."""
     normalize: str = "basic"
-    """"basic" ignores case, spacing and surrounding punctuation. "number" also reads 1,200.0 as 1200.
+    """"basic" ignores case, spacing and surrounding punctuation. "number" also reads 1,200.0 and
+    "$1,200 per month" as 1200, so 5 km and 5 miles are the same answer.
     "none" compares exact text."""
     aliases: dict[str, str] = field(default_factory=dict)
     model: str | None = None
@@ -96,8 +103,10 @@ class Extractor:
         if self.normalize == "none":
             return value
         if self.normalize == "number":
+            unit = _WITH_UNIT.fullmatch(re.sub(r"[*`]{2,}|`", "", value).strip(_EDGE))
+            digits = (unit[1] if unit else value.strip()).replace("−", "-")
             try:
-                number = Decimal(re.sub(r"[\s,$€£%]|(?<=\d)\.$", "", value.strip()))
+                number = Decimal(re.sub(r"[\s,$€£%]|(?<=\d)\.$", "", digits))
                 return "0" if number == 0 else format(number.normalize(), "f")
             except InvalidOperation:
                 pass

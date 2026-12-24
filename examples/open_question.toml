@@ -14,8 +14,7 @@ text = 'Invent a name for a bakery that nobody else would think of. Reply with J
 
 [[model]]
 id = "local"
-provider = "openai"
-base_url = "http://localhost:11434/v1"
+provider = "ollama"
 model = "your-model"
 params = { max_tokens = 300 }
 price = { input = 0, output = 0 }

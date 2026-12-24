@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -62,6 +63,8 @@ def analyze(
             if judge:
                 verdicts = [judge(v, s) for v, s in zip(values, ok, strict=True)]
                 field["errors"] = _errors(values, verdicts, judge, field, level)
+                if warning := _near_misses(field["errors"], extractor):
+                    info["notes"].append(warning)
             info["fields"][extractor.name] = field
         first_response = len(responses)
         for i, s in enumerate(ok):
@@ -237,6 +240,22 @@ def _errors(
         out["dominant"] = {"share": top / k, "ci": (lo, hi)}
         out["kind"] = error_kind(lo, hi)
     return out
+
+
+def _near_misses(errors: dict[str, Any], extractor: Extractor) -> str | None:
+    """Wrong answers with the accepted one inside, such as "40 pairs" for 40, are often reading mistakes."""
+    accepted = [re.escape(key) for e in errors["expect"] if (key := extractor.fold(e))]
+    if not accepted:
+        return None
+    inside = re.compile(rf"(?<![\w.])(?:{'|'.join(accepted)})(?!\w|\.\d)", re.I)
+    found = [a for a in errors["wrong_answers"] if inside.search(a["key"].replace(",", ""))]
+    if not found:
+        return None
+    count = sum(a["count"] for a in found)
+    return (
+        f"{count} of {errors['wrong']} answers marked wrong contain the accepted answer, such as "
+        f'"{found[0]["text"][:60]}". Read them: the extractor may be wrong, not the model.'
+    )
 
 
 def _share(k: int, n: int, level: float) -> dict[str, Any] | None:
