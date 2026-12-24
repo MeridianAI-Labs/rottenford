@@ -7,10 +7,11 @@ import pytest
 from ruttenford.analyze import analyze, error_kind
 from ruttenford.extract import Extractor
 from ruttenford.gate import FAIL, PASS, UNSETTLED, check
+from ruttenford.judge import Judge
 from ruttenford.patterns import find_patterns
 from ruttenford.render import html, pct, terminal
 from ruttenford.stats import exact_interval, modal_interval
-from ruttenford.store import DataError
+from ruttenford.store import DataError, Sample
 
 WHOLE = Extractor("answer", "whole")
 
@@ -224,3 +225,17 @@ def test_a_wrong_answer_that_contains_the_right_one_is_flagged(make):
         ["Paris, France", "Lyon", "Paris"], "Paris"
     )
     assert "contain" not in notes(["140", "4.0", "40.5", "400"], "40")
+
+
+def test_a_verifier_can_split_one_answer(make):
+    """The same answer, accepted in some responses and not in others, counts only where it was wrong."""
+    samples = [Sample("p", "m", i, text=f"{'good' if i < 6 else 'bad'} 4") for i in range(10)]
+    e = Extractor("a", "regex", r"(\d)")
+    errors = analyze(samples, [e], judges={"p": Judge(e, verify="regex:good")})["groups"][0]["fields"]["a"]["errors"]
+    assert (errors["wrong_answers"][0]["count"], errors["right"], errors["top_is_wrong"]) == (4, 6, False)
+
+
+def test_two_answer_keys_under_one_prompt_are_refused(make):
+    samples = [Sample("p", "m", 0, text="4", expect=["4"]), Sample("p", "m", 1, text="5", expect=["5"])]
+    with pytest.raises(DataError, match="more than one question"):
+        analyze(samples, [WHOLE])

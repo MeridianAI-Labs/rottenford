@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from ruttenford.store import Appender, DataError, Sample, import_inspect, import_jsonl, load, spent, write_new
+from ruttenford.store import Appender, DataError, Sample, import_inspect, import_jsonl, load, only_run, spent, write_new
 
 DATA = Path(__file__).parent / "data"
 
@@ -86,3 +86,38 @@ def test_foreign_file_gets_a_hint(tmp_path):
     file.write_text('{"text": "a"}\n')
     with pytest.raises(DataError, match="ruttenford import"):
         load(file)
+
+
+def test_import_refuses_two_questions_under_one_id(tmp_path):
+    source = tmp_path / "in.jsonl"
+    source.write_text('{"text": "4", "q": 1, "gold": 4}\n{"text": "5", "q": 2, "gold": 5}\n')
+    with pytest.raises(DataError, match="--prompt-field"):
+        import_jsonl(source, expect="gold")
+    assert len({s.prompt_id for s in import_jsonl(source, prompt="q", expect="gold")}) == 2
+
+
+def test_import_notices_a_mistyped_field_and_a_broken_line(tmp_path):
+    source = tmp_path / "in.jsonl"
+    source.write_text('{"out": {"text": "4"}, "gold": ""}\n')
+    for wrong in ({"text": "out.txt"}, {"text": "out.text", "expect": "glod"}, {"text": "out.text", "stop": "why"}):
+        with pytest.raises(DataError, match="no field"):
+            import_jsonl(source, **wrong)
+    assert import_jsonl(source, "out.text", expect="gold")[0].expect == [], "an empty key is no key"
+    source.write_text('{"text": "4"}\n{"text": "5"')
+    with pytest.raises(DataError, match="not valid JSON"):
+        import_jsonl(source)
+
+
+def test_half_an_emoji_does_not_lose_the_file(tmp_path):
+    source = tmp_path / "in.jsonl"
+    source.write_text('{"text": "ok \\ud83d"}\n')
+    write_new(tmp_path / "out.jsonl", import_jsonl(source))
+    assert load(tmp_path / "out.jsonl")[0].text == "ok ?"
+
+
+def test_one_run_at_a_time(tmp_path):
+    out = tmp_path / "r.jsonl"
+    with only_run(out), pytest.raises(DataError, match="another run"), only_run(out):
+        pass
+    with only_run(out):
+        pass

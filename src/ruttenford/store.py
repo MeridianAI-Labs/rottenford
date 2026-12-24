@@ -3,10 +3,17 @@
 from __future__ import annotations
 
 import json
+import sys
 from collections.abc import Iterable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
+
+if sys.platform == "win32":
+    import msvcrt
+else:
+    import fcntl
 
 # Stop reasons, as the APIs and Inspect spell them.
 TRUNCATED = {"length", "max_tokens", "model_context_window_exceeded", "model_length"}
@@ -60,8 +67,8 @@ class Sample:
 _FIELDS = {f.name for f in fields(Sample)}
 
 
-def read_rows(path: Path) -> Iterator[tuple[int, dict[str, Any]]]:
-    """Yield (line number, object). A cut-off last line, left by a crash, is skipped."""
+def read_rows(path: Path, may_be_cut_off: bool = False) -> Iterator[tuple[int, dict[str, Any]]]:
+    """Yield (line number, object). In our own files, a last line cut off by a crash is skipped."""
     try:
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
@@ -77,7 +84,7 @@ def read_rows(path: Path) -> Iterator[tuple[int, dict[str, Any]]]:
         try:
             row = json.loads(line)
         except json.JSONDecodeError as e:
-            if number == len(lines) and not complete:
+            if may_be_cut_off and number == len(lines) and not complete:
                 return
             raise DataError(f"{path}:{number}: not valid JSON ({e.msg})") from None
         if not isinstance(row, dict):
@@ -88,7 +95,7 @@ def read_rows(path: Path) -> Iterator[tuple[int, dict[str, Any]]]:
 def load(path: Path) -> list[Sample]:
     """Read a ruttenford file. One row per key: a success replaces an earlier error."""
     kept: dict[tuple[str, str, int], Sample] = {}
-    for number, row in read_rows(path):
+    for number, row in read_rows(path, may_be_cut_off=True):
         missing = {"prompt_id", "model_id", "index"} - row.keys()
         if missing:
             raise DataError(
@@ -112,7 +119,7 @@ def from_texts(
 
 def spent(path: Path) -> float:
     """Dollars recorded in the file, over every row, including failures."""
-    return sum(float(row.get("cost_usd") or 0) for _, row in read_rows(path)) if path.exists() else 0.0
+    return sum(float(row.get("cost_usd") or 0) for _, row in read_rows(path, True)) if path.exists() else 0.0
 
 
 class Appender:
@@ -122,7 +129,7 @@ class Appender:
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.exists():
             _drop_torn_tail(path)
-        self._file = path.open("a", encoding="utf-8")
+        self._file = path.open("a", encoding="utf-8", errors="replace")  # Replies can hold half an emoji.
 
     def write(self, sample: Sample) -> None:
         self._file.write(sample.to_json() + "\n")
@@ -130,6 +137,22 @@ class Appender:
 
     def close(self) -> None:
         self._file.close()
+
+
+@contextmanager
+def only_run(out: Path) -> Iterator[None]:
+    """Hold the response file for one process. Two runs at once would each spend the whole cap."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.with_suffix(".lock").open("a+") as f:
+        try:
+            if sys.platform == "win32":
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise DataError(f"another run is writing to {out}. Wait for it, or pass another file with --out") from None
+        yield  # Closing the file releases the lock, also after a crash.
 
 
 def _drop_torn_tail(path: Path) -> None:
@@ -148,14 +171,26 @@ def _drop_torn_tail(path: Path) -> None:
             f.write(b"\n")
 
 
-def _dig(row: Any, dotted: str) -> Any:
+def one_answer_key(samples: Iterable[Sample]) -> None:
+    """Refuse different questions under one prompt id. Their answers would be judged by a single key."""
+    keys: dict[str, list[str]] = {}
+    for s in samples:
+        if s.expect and sorted(keys.setdefault(s.prompt_id, s.expect)) != sorted(s.expect):
+            raise DataError(
+                f"prompt {s.prompt_id!r} has responses with different correct answers, such as "
+                f"{keys[s.prompt_id][0]!r} and {s.expect[0]!r}, so it holds more than one question. "
+                "Give each question its own id. In `ruttenford import`, --prompt-field names the column that has it."
+            )
+
+
+def _dig(row: Any, dotted: str, default: Any = None) -> Any:
     for part in dotted.split("."):
         if isinstance(row, dict) and part in row:
             row = row[part]
         elif isinstance(row, list) and part.isdigit() and int(part) < len(row):
             row = row[int(part)]
         else:
-            return None
+            return default
     return row
 
 
@@ -169,7 +204,11 @@ def import_jsonl(
 ) -> list[Sample]:
     """Any JSONL with one response per row. The other arguments are dotted field paths."""
     out: list[Sample] = []
-    for number, row in read_rows(path):
+    rows = list(read_rows(path))
+    for option, dotted in (("--text-field", text), ("--expect-field", expect), ("--stop-field", stop)):
+        if rows and dotted and all(_dig(row, dotted, _dig) is _dig for _, row in rows):
+            raise DataError(f"{path}: no field {dotted!r} (from {option}). Fields here: {', '.join(rows[0][1])}")
+    for number, row in rows:
         value = _dig(row, text)
         if value is not None and not isinstance(value, str):
             raise DataError(f"{path}:{number}: field {text!r} is not a string")
@@ -192,6 +231,7 @@ def import_jsonl(
                 stop_reason=str(_dig(row, stop)) if stop and _dig(row, stop) is not None else None,
             )
         )
+    one_answer_key(out)
     return _number(out)
 
 
@@ -200,7 +240,7 @@ def as_expected(value: Any) -> list[str]:
     if value is None:
         return []
     items = value if isinstance(value, list) else [value]
-    return [i if isinstance(i, str) else json.dumps(i, ensure_ascii=False) for i in items]
+    return [t for i in items if (t := i if isinstance(i, str) else json.dumps(i, ensure_ascii=False)).strip()]
 
 
 def import_inspect(path: Path) -> list[Sample]:
@@ -251,9 +291,10 @@ def _number(samples: Iterable[Sample]) -> list[Sample]:
 
 def write_new(path: Path, samples: Iterable[Sample]) -> None:
     """Write a new file. Never overwrites, because the target may hold paid responses."""
+    text = "".join(s.to_json() + "\n" for s in samples)
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        with path.open("x", encoding="utf-8") as f:
-            f.writelines(s.to_json() + "\n" for s in samples)
+        with path.open("x", encoding="utf-8", errors="replace") as f:
+            f.write(text)
     except FileExistsError:
         raise DataError(f"{path} already exists. Choose another output file.") from None

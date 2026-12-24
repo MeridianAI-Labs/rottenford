@@ -9,7 +9,7 @@ import re
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from decimal import Decimal, InvalidOperation
+from decimal import Context, Decimal
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +23,7 @@ _WITH_UNIT = re.compile(
     r"(?!.*\d)(?!.*\b(?:hundred|thousand|million|billion|trillion|dozen|k|m|bn|half|quarter|thirds?|[ap]\.?m)\b).{0,60}",
     re.I | re.S,
 )
+_THOUSANDS = re.compile(r"(?<=\d)[, \u00a0\u202f](?=(?:\d{2,3}[, \u00a0\u202f])*\d{3}(?!\d))")
 _EDGE = " \t\"'“”‘’`*_.,;:!"
 
 
@@ -95,21 +96,23 @@ class Extractor:
             return Value(missing="wrong format")
         folded = self.fold(raw)
         if folded in self._aliases:
-            return Value(key=self.fold(self._aliases[folded]), raw=self._aliases[folded])
+            return Value(key=self.key(raw), raw=self._aliases[folded])
         return Value(key=folded or raw, raw=raw.strip())
 
+    def key(self, value: str) -> str:
+        """What an answer is compared by, after normalization and aliases. Expected answers go through it too."""
+        folded = self.fold(value)
+        return self.fold(self._aliases[folded]) if folded in self._aliases else folded
+
     def fold(self, value: str) -> str:
-        """The form used for comparison. Expected answers go through it too."""
+        """The normalized form, before aliases."""
         if self.normalize == "none":
             return value
         if self.normalize == "number":
             unit = _WITH_UNIT.fullmatch(re.sub(r"[*`]{2,}|`", "", value).strip(_EDGE))
-            digits = (unit[1] if unit else value.strip()).replace("−", "-")
-            try:
-                number = Decimal(re.sub(r"[\s,$€£%]|(?<=\d)\.$", "", digits))
-                return "0" if number == 0 else format(number.normalize(), "f")
-            except InvalidOperation:
-                pass
+            number = _number(unit[1] if unit else value)
+            if number is not None:
+                return number
         value = " ".join(unicodedata.normalize("NFC", value).split())
         return value.strip(_EDGE).casefold()
 
@@ -129,6 +132,20 @@ class Extractor:
             value = self._function(text)
             return None if value is None else str(value)
         return _json_field(text, self.spec)
+
+
+def _number(text: str) -> str | None:
+    """One spelling per value, exact at any length. None for "0,05", where the comma may be a decimal point."""
+    text = text.strip().replace("−", "-")
+    if not re.match(r"\D*0,", text):
+        text = _THOUSANDS.sub("", text)
+    try:
+        number = Decimal(re.sub(r"[$€£%]|(?<!\d)\s+|\s+(?!\d)|(?<=\d)\.$", "", text))
+    except ArithmeticError:
+        return None
+    if not number.is_finite() or abs(number.adjusted()) > 100:
+        return None
+    return "0" if number == 0 else format(number.normalize(Context(prec=1000)), "f")
 
 
 def parse_option(option: str, normalize: str = "basic") -> Extractor:

@@ -12,7 +12,7 @@ from ._version import __version__
 from .extract import Extractor, Value
 from .judge import Judge
 from .patterns import find_patterns, share_elsewhere
-from .store import REFUSED, TRUNCATED, DataError, Sample
+from .store import REFUSED, TRUNCATED, DataError, Sample, one_answer_key
 
 SCHEMA = 1
 Group = tuple[str, str]
@@ -37,6 +37,8 @@ def analyze(
     by_group: dict[Group, list[Sample]] = defaultdict(list)
     for s in samples:
         by_group[s.group].append(s)
+    if not judges:
+        one_answer_key(samples)
     judges = dict(judges or {})
     for (prompt_id, _), rows in by_group.items():
         expected = next((s.expect for s in rows if s.expect), None)
@@ -200,7 +202,7 @@ def _measure(values: list[Value], extractor: Extractor, target: str | None, leve
         out["agreement"] = {"value": value, "ci": (lo, hi)}
         out["effective"] = {"value": 1 / value if value else None, "ci": (1 / hi, 1 / lo if lo else None)}
     if target is not None and n:
-        k = counts.get(extractor.fold(target), 0)
+        k = counts.get(extractor.key(target), 0)
         out["target"] = {"text": target, "count": k, "share": k / n, "ci": stats.exact_interval(k, n, level)}
     return out
 
@@ -230,7 +232,9 @@ def _errors(
             {"key": key, "text": written[key], "count": c, "share_of_wrong": c / k} for key, c in wrong.most_common()
         ],
         "repeated": sum(c for c in wrong.values() if c > 1),
-        "top_is_wrong": bool(field["top"] and field["top"]["key"] in wrong and field["top"]["tied"] == 1),
+        "top_is_wrong": bool(
+            field["top"] and field["top"]["tied"] == 1 and wrong[field["top"]["key"]] == field["top"]["count"]
+        ),
         "dominant": None,
         "kind": "none",
     }
@@ -244,7 +248,7 @@ def _errors(
 
 def _near_misses(errors: dict[str, Any], extractor: Extractor) -> str | None:
     """Wrong answers with the accepted one inside, such as "40 pairs" for 40, are often reading mistakes."""
-    accepted = [re.escape(key) for e in errors["expect"] if (key := extractor.fold(e))]
+    accepted = [re.escape(key) for e in errors["expect"] if (key := extractor.key(e))]
     if not accepted:
         return None
     inside = re.compile(rf"(?<![\w.])(?:{'|'.join(accepted)})(?!\w|\.\d)", re.I)

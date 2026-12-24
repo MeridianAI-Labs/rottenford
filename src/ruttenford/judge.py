@@ -20,7 +20,7 @@ class Judge:
     def __init__(self, extractor: Extractor, expect: Sequence[str] = (), verify: str | None = None) -> None:
         self.expect = tuple(expect)
         self.verify = verify
-        self._keys = {extractor.fold(e) for e in expect}
+        self._keys = {extractor.key(e) for e in expect}
         self._pattern: re.Pattern[str] | None = None
         self._function: Callable[..., Any] | None = None
         kind, _, spec = (verify or "").partition(":")
