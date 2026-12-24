@@ -10,9 +10,10 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from . import __version__
+from ._version import __version__
 from .analyze import analyze
 from .collect import Outcome, Plan, check_ready, collect, plan, plan_labels
+from .export import csv_text
 from .extract import Extractor, parse_option
 from .gate import FAIL, PASS, UNSETTLED, check
 from .judge import Judge
@@ -110,10 +111,11 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--expect-field", help="field with the correct answer, or a list of them")
     p.add_argument("--stop-field", help="field with the stop reason, to spot refusals and cut-off text")
 
-    p = add("report", _report, "Analyze a response file: terminal summary, HTML page, JSON.")
+    p = add("report", _report, "Analyze a response file: terminal summary, HTML page, JSON or CSV.")
     _reading_options(p)
     p.add_argument("--html", type=Path, help="page to write (default: next to the response file)")
     p.add_argument("--json", type=Path, help="also write every number and response as JSON")
+    p.add_argument("--csv", type=Path, help="also write one row of numbers per group")
     p.add_argument("--baseline", action="append", default=[], help="prompt or model to compare the rest with")
     p.add_argument("--target", action="append", default=[], metavar="FIELD=ANSWER", help="follow one answer")
     p.add_argument("--title")
@@ -337,6 +339,8 @@ def _report(args: argparse.Namespace) -> int:
     _write(page, html(report))
     if args.json:
         _write(args.json, json.dumps(report, ensure_ascii=False))
+    if args.csv:
+        _write(args.csv, csv_text(report))
     print(f"\nReport: {page}")
     return 0
 

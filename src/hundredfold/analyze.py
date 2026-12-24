@@ -6,7 +6,8 @@ from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from . import __version__, stats
+from . import stats
+from ._version import __version__
 from .extract import Extractor, Value
 from .judge import Judge
 from .patterns import find_patterns, share_elsewhere

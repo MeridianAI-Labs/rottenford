@@ -3,6 +3,7 @@
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
 
@@ -81,7 +82,8 @@ def test_run_report_and_check(study_file, server, capsys):
     assert server[1].calls == 60, "a finished study costs nothing to run again"
 
     responses = "results/quiz.jsonl"
-    assert main(["report", responses, "--study", "quiz.toml", "--json", "r.json"]) == 0
+    assert main(["report", responses, "--study", "quiz.toml", "--json", "r.json", "--csv", "r.csv"]) == 0
+    assert Path("r.csv").read_text().startswith("prompt,model,field,")
     report = json.loads((study_file / "r.json").read_text())
     assert report["schema"] == 1 and len(report["groups"]) == 2
     read = ["--extract", "regex:Answer: (.+)"]
