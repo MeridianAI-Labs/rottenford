@@ -15,7 +15,7 @@ The tests make no request outside your machine and need no key.
 | `stats.py` | every formula, no dependencies |
 | `patterns.py` | the search for repeated wording |
 | `extract.py`, `judge.py` | from text to answer, from answer to right or wrong |
-| `study.py`, `collect.py`, `providers.py` | the study file, sending requests, the two API formats |
+| `study.py`, `collect.py`, `providers.py`, `progress.py` | the study file, sending requests, the two API formats, the bars while it runs |
 | `store.py` | the response file and importers |
 | `analyze.py` | builds one dictionary with every number |
 | `render.py`, `page/`, `export.py` | show that dictionary: terminal, HTML page, CSV |

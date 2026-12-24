@@ -7,7 +7,6 @@ import json
 import os
 import random
 import signal
-import sys
 import time
 from collections import Counter, deque
 from collections.abc import Callable
@@ -209,7 +208,8 @@ async def collect(
     max_attempts: int = 6,
     backoff: float = 1.0,
     transport: httpx.AsyncBaseTransport | None = None,
-    progress: Callable[[Outcome, int], None] | None = None,
+    progress: Callable[[Outcome, str, bool], None] | None = None,
+    say: Callable[[str], None] = print,
 ) -> Outcome:
     keys = check_ready(jobs, cap)
     loop = asyncio.get_running_loop()
@@ -227,7 +227,7 @@ async def collect(
         result.stopped = "interrupted"
         stop.set()
         loop.remove_signal_handler(signal.SIGINT)
-        print("\nStopping after the replies in flight. Press Ctrl-C again to leave them.", file=sys.stderr)
+        say("Stopping after the replies in flight. Press Ctrl-C again to leave them.")
 
     async def attempt(client: httpx.AsyncClient, job: Job, sample: Sample) -> float | None:
         """One HTTP call. Returns None when finished, or the seconds to wait before another try."""
@@ -328,7 +328,7 @@ async def collect(
             result.errors[f"{m.id}: {sample.error}"] += 1
         result.usd = budget.used - already_usd
         if progress:
-            progress(result, len(jobs))
+            progress(result, m.id, sample.status == "ok")
 
     async def worker(client: httpx.AsyncClient, queue: deque[Job]) -> None:
         while queue and not stop.is_set():

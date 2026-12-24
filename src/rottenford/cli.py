@@ -7,6 +7,8 @@ import asyncio
 import json
 import os
 import sys
+import webbrowser
+from collections import Counter
 from collections.abc import Sequence
 from contextlib import nullcontext
 from pathlib import Path
@@ -19,6 +21,7 @@ from .export import csv_text
 from .extract import Extractor, parse_option
 from .gate import FAIL, PASS, UNSETTLED, check
 from .judge import Judge
+from .progress import Progress
 from .render import html, pct, table, terminal
 from .store import DataError, Sample, import_inspect, import_jsonl, load, only_run, write_new
 from .study import PROVIDERS, Study, load_study, read_env
@@ -103,6 +106,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("-o", "--out", type=Path, help="response file (default: results/STUDY.jsonl)")
     p.add_argument("--max-usd", type=float, help="spending cap, instead of the one in the study")
     p.add_argument("--dry-run", action="store_true", help="show the plan and the cost, send nothing")
+    p.add_argument("--no-open", action="store_true", help="do not open the report in the browser at the end")
     p.add_argument("-y", "--yes", action="store_true", help="do not ask before sending")
 
     p = add("providers", _providers, "List the providers and which keys were found. Never prints a key.")
@@ -254,7 +258,18 @@ def _run_study(args: argparse.Namespace, study: Study, out: Path, cap: float | N
         _write(out.with_suffix(".html"), html(report))
         _write(out.with_suffix(".report.json"), json.dumps(report, ensure_ascii=False))
         print(f"\nResponses: {out}\nReport: {out.with_suffix('.html')}")
+        if work.jobs and not args.no_open and _has_screen():
+            webbrowser.open(out.with_suffix(".html").resolve().as_uri())
     return 0 if complete else 4
+
+
+def _has_screen() -> bool:
+    """A person at this machine. Not a script, not CI, not a server reached by ssh."""
+    remote = any(os.environ.get(name) for name in ("CI", "SSH_CONNECTION", "SSH_TTY"))
+    no_display = sys.platform.startswith("linux") and not (
+        os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")
+    )
+    return sys.stdout.isatty() and not remote and not no_display
 
 
 def _confirm() -> bool:
@@ -267,13 +282,8 @@ def _collect(work: Plan, out: Path, cap: float | None, paid: float) -> Outcome:
     if not work.jobs:
         return Outcome()
 
-    def progress(o: Outcome, total: int) -> None:
-        if sys.stderr.isatty() or (o.ok + o.failed) % 100 == 0:
-            end = "" if sys.stderr.isatty() else "\n"
-            line = f"\r{o.ok + o.failed}/{total} done, {o.failed} failed, ${o.usd:.4f}"
-            print(line, end=end, file=sys.stderr, flush=True)
-
-    result = asyncio.run(collect(work.jobs, out, cap, paid, progress=progress))
+    with Progress(Counter(j.model.id for j in work.jobs), cap, paid) as progress:
+        result = asyncio.run(collect(work.jobs, out, cap, paid, progress=progress.update, say=progress.say))
     print(f"\n{result.ok} collected, {result.failed} failed, ${result.usd:.4f} spent.")
     for error, n in result.errors.most_common(5):
         print(f"  {n} × {error}")
