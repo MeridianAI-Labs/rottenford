@@ -179,6 +179,15 @@ def difference(a: float, a_ci: Interval, b: float, b_ci: Interval) -> tuple[floa
     return d, (max(-1.0, lo), min(1.0, hi))
 
 
+def modal_difference(a_ci: Interval, b_ci: Interval) -> Interval:
+    """Interval for the difference between two most common shares: every value both intervals allow.
+
+    Combining distances from the estimates, as `difference` does, would trust estimates that are
+    too high by an amount that depends on how varied each group is.
+    """
+    return a_ci[0] - b_ci[1], a_ci[1] - b_ci[0]
+
+
 def cross_agreement(a: Mapping[Hashable, int], n_a: int, b: Mapping[Hashable, int], n_b: int) -> float:
     """Chance that one response from each group gives the same answer."""
     return sum(c * b.get(answer, 0) for answer, c in a.items()) / (n_a * n_b)
@@ -188,7 +197,8 @@ def same_distribution_p(a: Sequence[Hashable], b: Sequence[Hashable], permutatio
     """Permutation test of "both groups answer from the same distribution".
 
     The statistic is agreement within a, plus within b, minus twice the agreement between them.
-    Pass a unique object for a response that must match nothing.
+    Pass a unique object for a response that must match nothing. Stops early once 20 shuffles are
+    as extreme as the data, which keeps the p-value valid (Besag and Clifford, 1991).
     """
     n_a, n_b = len(a), len(b)
     if n_a < 2 or n_b < 2:
@@ -209,7 +219,11 @@ def same_distribution_p(a: Sequence[Hashable], b: Sequence[Hashable], permutatio
 
     observed = statistic(Counter(a))
     rng = random.Random(seed)
-    as_extreme = sum(statistic(Counter(rng.sample(pool, n_a))) >= observed - 1e-12 for _ in range(permutations))
+    as_extreme = 0
+    for shuffles in range(1, permutations + 1):
+        as_extreme += statistic(Counter(rng.sample(pool, n_a))) >= observed - 1e-12
+        if as_extreme == 20:
+            return as_extreme / shuffles
     return (as_extreme + 1) / (permutations + 1)
 
 

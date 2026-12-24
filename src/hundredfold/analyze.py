@@ -27,7 +27,7 @@ def analyze(
     targets: Mapping[str, str] | None = None,
     level: float = 0.95,
     patterns: bool = True,
-    permutations: int = 999,
+    permutations: int | None = None,
 ) -> dict[str, Any]:
     """Measure every (prompt, model) group. `judges` override the answers stored with the samples."""
     if not samples:
@@ -267,7 +267,7 @@ def _comparisons(
     extractors: Sequence[Extractor],
     baseline: Sequence[str],
     level: float,
-    permutations: int,
+    permutations: int | None,
 ) -> list[dict[str, Any]]:
     """Baseline model against the others on the same prompt, and baseline prompt on the same model."""
     models = list(dict.fromkeys(g["model"] for g in groups))
@@ -289,6 +289,9 @@ def _comparisons(
                 j = index.get(reference)
                 if j is not None and j != i and (j, i) not in pairs:
                     pairs.append((j, i))
+    if permutations is None:
+        # Enough for one real difference to stand out after adjusting for all the pairs.
+        permutations = max(999, 20 * len(pairs))
     out = []
     for e in extractors:
         family = []
@@ -297,11 +300,13 @@ def _comparisons(
             if not (fa["top"] and fb["top"] and fa["agreement"] and fb["agreement"]):
                 continue
             row: dict[str, Any] = {"field": e.name, "baseline": a, "group": b}
-            for name in ("top", "agreement"):
-                x, y = fb[name], fa[name]
-                key = "share" if name == "top" else "value"
-                d, ci = stats.difference(x[key], x["ci"], y[key], y["ci"])
-                row[name] = {"difference": d, "ci": ci}
+            row["top"] = {
+                "difference": fb["top"]["share"] - fa["top"]["share"],
+                "ci": stats.modal_difference(fb["top"]["ci"], fa["top"]["ci"]),
+            }
+            x, y = fb["agreement"], fa["agreement"]
+            d, ci = stats.difference(x["value"], x["ci"], y["value"], y["ci"])
+            row["agreement"] = {"difference": d, "ci": ci}
             ea, eb = _error_answers(fa), _error_answers(fb)
             if ea and eb:
                 d, ci = stats.difference(*eb, *ea)

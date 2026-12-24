@@ -160,6 +160,18 @@ def test_newcombe_published_example():
     assert ci == (pytest.approx(0.0524, abs=5e-5), pytest.approx(0.3339, abs=5e-5))
 
 
+def test_modal_difference_holds_when_one_side_is_diverse():
+    """98% against a hundred equal answers: the winner's bias differs between the sides."""
+    import numpy as np
+
+    rng, n, runs = np.random.default_rng(2), 25, 1000
+    a = rng.multinomial(n, [0.98, *[0.0001] * 200], size=runs).max(axis=1)
+    b = rng.multinomial(n, [0.01] * 100, size=runs).max(axis=1)
+    ci = [stats.modal_interval(k, n) for k in range(n + 1)]
+    inside = [lo <= 0.97 <= hi for lo, hi in (stats.modal_difference(ci[x], ci[y]) for x, y in zip(a, b, strict=True))]
+    assert np.mean(inside) >= 0.95
+
+
 def test_cross_agreement():
     assert stats.cross_agreement({"x": 3, "y": 1}, 4, {"x": 1, "z": 1}, 2) == pytest.approx(3 / 8)
 
