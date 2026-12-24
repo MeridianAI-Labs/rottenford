@@ -83,7 +83,8 @@ const clip = (text, size) => {
 const field = (g) => g.fields[state.field];
 const isJudged = () => G.some((g) => field(g).errors);
 const errorRate = (g) => field(g).errors?.rate ?? null;
-const wrongAnswers = (g) => new Set((field(g).errors?.wrong_answers ?? []).map((a) => a.key));
+/* How many times each answer was judged wrong. A verifier can accept some responses with an answer and reject others. */
+const wrongAnswers = (g) => new Map((field(g).errors?.wrong_answers ?? []).map((a) => [a.key, a.count]));
 const responses = (g) => R.responses.slice(g.responses[0], g.responses[1]);
 
 function label(g) {
@@ -103,8 +104,10 @@ function answerText(key) {
    Dividing by n + 4 keeps a handful of matching responses from outranking a large sample. */
 function strongest(limit) {
   const found = new Map();
+  const judged = isJudged();
   G.forEach((g, i) => {
     const f = field(g);
+    if (judged && !f.errors) return;
     const top = f.errors ? f.errors.wrong_answers[0] : f.answers[0];
     if (!top || top.count < 2) return;
     const score = top.count / (f.n + 4);
@@ -113,9 +116,14 @@ function strongest(limit) {
   return [...found.values()].sort((a, b) => b.score - a.score).slice(0, limit);
 }
 
-function color(g, key, wrong) {
-  if (field(g).errors) return wrong.has(key) ? "var(--repeat)" : "var(--right)";
-  return key === state.answer ? "var(--repeat)" : "var(--rest)";
+const REPEAT = "var(--repeat)";
+const RIGHT = "var(--right)";
+
+/* An answer as one block, or as two when a verifier accepted it only some of the time. */
+function shades(g, answer, wrong) {
+  if (!field(g).errors) return [{ ...answer, paint: answer.key === state.answer ? REPEAT : "var(--rest)" }];
+  const bad = wrong.get(answer.key) ?? 0;
+  return [{ ...answer, count: answer.count - bad, paint: RIGHT }, { ...answer, count: bad, paint: REPEAT }].filter((x) => x.count);
 }
 
 /* Actions */
@@ -161,7 +169,7 @@ function findings() {
 function finding({ group, answer }, judged) {
   const g = G[group];
   const expect = field(g).errors?.expect ?? [];
-  const others = G.map((o, i) => [o, i, field(o).answers.find((a) => a.key === answer.key)?.count ?? 0])
+  const others = G.map((o, i) => [o, i, (judged ? field(o).errors?.wrong_answers ?? [] : field(o).answers).find((a) => a.key === answer.key)?.count ?? 0])
     .filter(([o]) => o.prompt === g.prompt)
     .sort((a, b) => b[2] / field(b[0]).n - a[2] / field(a[0]).n);
   return h("article", { class: "finding" },
@@ -263,8 +271,8 @@ function overviewRow(g, i, judged, size) {
   const f = field(g);
   const e = f.errors;
   const rate = errorRate(g);
-  let estimate = h("span", { class: "muted" }, e ? "None could be judged" : "No answers");
-  if (e ? rate : f.top) {
+  let estimate = h("span", { class: "muted" }, e ? "None could be judged" : judged ? "Not judged" : "No answers");
+  if (e ? rate : !judged && f.top) {
     const { value, ci } = e ? rate : { value: f.top.share, ci: f.top.ci };
     estimate = [
       h("span", { class: "estimate" }, !e && `${clip(f.top.text, 16)} `, h("strong", {}, percent(value)),
@@ -289,18 +297,19 @@ function overviewRow(g, i, judged, size) {
 function distribution(g) {
   const f = field(g);
   const wrong = wrongAnswers(g);
-  const list = f.errors ? [...f.answers].sort((a, b) => wrong.has(a.key) - wrong.has(b.key)) : f.answers;
+  const list = f.answers.flatMap((a) => shades(g, a, wrong));
+  if (f.errors) list.sort((a, b) => (a.paint === REPEAT) - (b.paint === REPEAT));
   const bar = h("span", { class: "bar", "aria-hidden": "true" });
   let rare = 0;
   let rareAnswers = 0;
   for (const a of list) {
-    if (a.count / f.n < 0.006 && a.key !== state.answer) {
+    if (a.count / f.n < 0.006 && a.key !== state.answer && a.paint !== RIGHT) {
       rare += a.count;
       rareAnswers += 1;
       continue;
     }
     bar.append(h("i", {
-      style: `flex:${a.count};background:${color(g, a.key, wrong)}`, tip: `${clip(a.text, 80)}: ${a.count} of ${f.n}`,
+      style: `flex:${a.count};background:${a.paint}`, tip: `${clip(a.text, 80)}: ${a.count} of ${f.n}`,
     }));
   }
   if (rare) {
@@ -398,18 +407,22 @@ function facts(f) {
 function answers(g, f) {
   const wrong = wrongAnswers(g);
   const list = state.allAnswers ? f.answers : f.answers.slice(0, FIRST_ANSWERS);
-  const longest = f.answers[0]?.count || 1;
+  const longest = Math.max(1, f.answers[0]?.count ?? 0, ...Object.values(f.missing));
   const row = (key, sign, text, count, bar) => h("button", {
     class: "answer", "aria-pressed": String(!state.pattern && key === state.answer), "data-key": `answer-${key}`, title: text,
     onclick: () => select({ answer: key }),
   }, sign, h("span", { class: "text" }, clip(text, 120)), h("span", {}, bar(`width:${100 * count / longest}%`)), h("span", { class: "end" }, count));
   const sign = (key) => {
     if (!f.errors) return h("span");
+    if (wrong.has(key) && wrong.get(key) < f.answers.find((a) => a.key === key).count) {
+      return h("span", { class: "muted", "aria-label": "sometimes wrong", tip: `Judged wrong ${wrong.get(key)} times` }, "~");
+    }
     return wrong.has(key) ? h("span", { class: "is-wrong", "aria-label": "wrong" }, "×") : h("span", { class: "is-right", "aria-label": "correct" }, "✓");
   };
   return h("div", {},
     h("div", { class: "section-head" }, h("h3", {}, "Answers")),
-    list.map((a) => row(a.key, sign(a.key), a.text, a.count, (width) => h("span", { class: "length", style: `${width};background:${color(g, a.key, wrong)}` }))),
+    list.map((a) => row(a.key, sign(a.key), a.text, a.count, (width) => h("span", { class: "length", style: `${width};display:flex` },
+      shades(g, a, wrong).map((x) => h("i", { style: `flex:${x.count};background:${x.paint}` }))))),
     Object.entries(f.missing).map(([reason, n]) => row(NONE + reason, h("span"), `No answer: ${reason}`, n, (width) => h("span", { class: "length hatched", style: width }))),
     f.answers.length > list.length && h("button", { class: "button more", "data-key": "all-answers", onclick: () => { state.allAnswers = true; draw(); } }, `Show all ${f.answers.length} answers`));
 }
