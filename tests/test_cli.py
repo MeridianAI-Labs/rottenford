@@ -129,3 +129,31 @@ def test_demos(which, tmp_path, capsys):
 def test_init_writes_once(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert main(["init"]) == 0 and main(["init"]) == 2
+
+
+def test_providers_never_prints_a_key(monkeypatch, capsys, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-very-secret")
+    (tmp_path / ".env").write_text("GROQ_API_KEY=gsk-very-secret\n")
+    assert main(["providers"]) == 0
+    lines = {line.split()[0]: line for line in capsys.readouterr().out.splitlines() if line.strip()}
+    assert "environment" in lines["openai"] and ".env" in lines["groq"]
+    assert not any("secret" in line for line in lines.values())
+
+
+def test_a_run_takes_its_key_from_the_env_file(server, tmp_path, monkeypatch):
+    monkeypatch.setenv("SPARE_KEY", "")
+    monkeypatch.delenv("SPARE_KEY")
+    study = f"""samples = 2
+[[prompt]]
+text = "Hi"
+[[model]]
+model = "fake"
+base_url = "http://127.0.0.1:{server[0].server_port}/v1"
+api_key_env = "SPARE_KEY"
+price = {{ input = 0, output = 0 }}
+"""
+    (tmp_path / "s.toml").write_text(study)
+    assert main(["run", str(tmp_path / "s.toml"), "-y", "-o", str(tmp_path / "r.jsonl")]) == 2
+    (tmp_path / ".env").write_text("SPARE_KEY=k\n")
+    assert main(["run", str(tmp_path / "s.toml"), "-y", "-o", str(tmp_path / "r.jsonl")]) == 0

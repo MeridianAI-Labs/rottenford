@@ -180,7 +180,7 @@ def check_ready(jobs: list[Job], cap: float | None) -> dict[str, str | None]:
     for m in {j.model.id: j.model for j in jobs}.values():
         keys[m.id] = os.environ.get(m.api_key_env) if m.api_key_env else None
         if m.api_key_env and not keys[m.id]:
-            raise DataError(f"model {m.id}: set the environment variable {m.api_key_env}")
+            raise DataError(f"model {m.id}: set {m.api_key_env} in the environment or in a .env file by the study")
         if m.price is None:
             raise DataError(
                 f"model {m.id}: add price = {{ input = ..., output = ... }} in dollars per million tokens, "

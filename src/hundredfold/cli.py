@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -19,7 +20,7 @@ from .gate import FAIL, PASS, UNSETTLED, check
 from .judge import Judge
 from .render import html, pct, table, terminal
 from .store import DataError, Sample, import_inspect, import_jsonl, load, write_new
-from .study import Study, load_study
+from .study import PROVIDERS, Study, load_study, read_env
 
 EXIT_CODES = """exit codes:
   0  success, and for `check`: every limit is respected
@@ -46,8 +47,7 @@ expect = "99242"       # makes hundredfold measure errors for this prompt
 
 [[model]]
 id = "local"
-provider = "openai"    # any OpenAI-compatible endpoint. "anthropic" is the other option
-base_url = "http://localhost:11434/v1"
+provider = "ollama"    # or openai, anthropic, gemini, openrouter... See `hundredfold providers`
 model = "your-model"
 params = {{ max_tokens = 300 }}
 price = {{ input = 0, output = 0 }}   # dollars per million tokens. Copy yours from the provider
@@ -100,6 +100,8 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--max-usd", type=float, help="spending cap, instead of the one in the study")
     p.add_argument("--dry-run", action="store_true", help="show the plan and the cost, send nothing")
     p.add_argument("-y", "--yes", action="store_true", help="do not ask before sending")
+
+    add("providers", _providers, "List the providers and which keys were found. Never prints a key.")
 
     p = add("import", _import, "Convert responses collected elsewhere.")
     p.add_argument("source", type=Path)
@@ -185,8 +187,26 @@ def _init(args: argparse.Namespace) -> int:
     return 0
 
 
+def _providers(args: argparse.Namespace) -> int:
+    local = read_env(Path(".env"))
+    rows = []
+    for name, (url, variable) in PROVIDERS.items():
+        if variable is None:
+            found = "not needed"
+        else:
+            found = "environment" if os.environ.get(variable) else ".env" if local.get(variable) else "missing"
+        rows.append((name, variable or "", found, url))
+    print("\n".join(table(("provider", "variable", "key", "address"), rows)))
+    print('\nAny other OpenAI-compatible address works with provider = "openai" and its own base_url.')
+    return 0
+
+
 def _run(args: argparse.Namespace) -> int:
     study = load_study(args.study)
+    stored = read_env(args.study.parent / ".env")
+    for name in {m.api_key_env for m in study.models if m.api_key_env}:
+        if name in stored:  # The environment wins, and only the keys this study asks for are read.
+            os.environ.setdefault(name, stored[name])
     out = args.out or Path("results") / f"{args.study.stem}.jsonl"
     cap = args.max_usd if args.max_usd is not None else study.max_usd
     readers = [e for e in study.extractors if e.kind == "model"]

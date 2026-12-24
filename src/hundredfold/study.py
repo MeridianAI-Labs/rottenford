@@ -16,9 +16,19 @@ from .extract import KINDS, Extractor
 from .judge import Judge
 from .store import DataError, as_expected, read_rows
 
-PROVIDERS = {
+# Address and the environment variable with the key. All but "anthropic" speak OpenAI chat completions.
+PROVIDERS: dict[str, tuple[str, str | None]] = {
     "openai": ("https://api.openai.com/v1", "OPENAI_API_KEY"),
     "anthropic": ("https://api.anthropic.com/v1", "ANTHROPIC_API_KEY"),
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai", "GEMINI_API_KEY"),
+    "openrouter": ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
+    "groq": ("https://api.groq.com/openai/v1", "GROQ_API_KEY"),
+    "mistral": ("https://api.mistral.ai/v1", "MISTRAL_API_KEY"),
+    "deepseek": ("https://api.deepseek.com/v1", "DEEPSEEK_API_KEY"),
+    "xai": ("https://api.x.ai/v1", "XAI_API_KEY"),
+    "together": ("https://api.together.xyz/v1", "TOGETHER_API_KEY"),
+    "fireworks": ("https://api.fireworks.ai/inference/v1", "FIREWORKS_API_KEY"),
+    "ollama": ("http://localhost:11434/v1", None),
 }
 OUTPUT_CAPS = ("max_completion_tokens", "max_tokens", "max_output_tokens")
 
@@ -77,6 +87,18 @@ class Study:
 
     def model(self, model_id: str) -> Model:
         return next(m for m in self.models if m.id == model_id)
+
+
+def read_env(file: Path) -> dict[str, str]:
+    """NAME=value lines from a .env file, or nothing when there is no file."""
+    if not file.is_file():
+        return {}
+    found = {}
+    for line in file.read_text(encoding="utf-8").splitlines():
+        name, equals, value = line.strip().removeprefix("export ").partition("=")
+        if equals and not name.startswith("#"):
+            found[name.strip()] = value.strip().strip("\"'")
+    return found
 
 
 def fingerprint(prompt: Prompt, model: Model) -> str:

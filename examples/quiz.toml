@@ -11,13 +11,19 @@ system = "Think as long as you need. End with a line that says 'Answer: ' and on
 
 [[model]]
 id = "local"
-provider = "openai"
-base_url = "http://localhost:11434/v1"
+provider = "ollama"
 model = "your-model"
 params = { max_tokens = 1000 }
 price = { input = 0, output = 0 }
 
 # Prices are dollars per million tokens. Copy the current ones from the provider.
+#
+# [[model]]
+# id = "gpt"
+# provider = "openai"                     # reads OPENAI_API_KEY
+# model = "the-model-you-want"
+# params = { max_completion_tokens = 2000 }   # the newer name for max_tokens at OpenAI
+# price = { input = 0.00, output = 0.00 }     # copy from the provider
 #
 # [[model]]
 # id = "claude"

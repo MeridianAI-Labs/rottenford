@@ -4,7 +4,7 @@ import pytest
 
 from hundredfold.cli import STARTER
 from hundredfold.store import DataError
-from hundredfold.study import fingerprint, load_study
+from hundredfold.study import PROVIDERS, fingerprint, load_study, read_env
 
 MODEL = '[[model]]\nid = "m"\nmodel = "x"\n'
 PROMPT = '[[prompt]]\nid = "p"\ntext = "Hi"\n'
@@ -59,6 +59,17 @@ def test_a_custom_endpoint_never_gets_the_default_key(tmp_path):
     s = study(tmp_path, MODEL + 'base_url = "http://localhost:1/v1/"\n' + PROMPT)
     assert s.models[0].api_key_env is None and s.models[0].base_url == "http://localhost:1/v1"
     assert study(tmp_path, MODEL + PROMPT).models[0].api_key_env == "OPENAI_API_KEY"
+
+
+def test_named_providers_need_no_address(tmp_path):
+    for name, (url, key) in PROVIDERS.items():
+        m = study(tmp_path, MODEL + f'provider = "{name}"\nparams = {{ max_tokens = 9 }}\n' + PROMPT).models[0]
+        assert (m.base_url, m.api_key_env) == (url, key)
+
+
+def test_env_file(tmp_path):
+    (tmp_path / ".env").write_text("# mine\nexport A_KEY='one=1'\n\nB_KEY = two\n#C_KEY=no\n")
+    assert read_env(tmp_path / ".env") == {"A_KEY": "one=1", "B_KEY": "two"} and read_env(tmp_path / "x") == {}
 
 
 def test_fingerprint_follows_the_question_only(tmp_path):
