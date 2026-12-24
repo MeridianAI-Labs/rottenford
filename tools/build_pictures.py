@@ -16,27 +16,30 @@ from rottenford.render import html
 
 IMAGES = Path(__file__).resolve().parent.parent / "docs/images"
 
-# Picture: report, section to scroll to, row to select first, height in pixels.
+# Picture: report, group to open (prompt and model), section to scroll to, height in pixels.
 PICTURES = {
     "report": ("arithmetic", None, None, 960),
-    "groups": ("arithmetic", "groups", None, 1000),
-    "responses": ("arithmetic", "responses", "farm-legs Llama-3-70B-Instruct", 900),
-    "patterns": ("stories", "patterns", None, 820),
+    "groups": ("arithmetic", None, "groups", 800),
+    "responses": ("arithmetic", ("farm-legs", "Llama-3-70B-Instruct"), None, 960),
+    "answers": ("stories", None, "answers", 600),
+    "patterns": ("stories", ("main", "claude-sonnet-5-6"), "patterns", 460),
 }
 
 
 def take(theme: str, folder: Path) -> None:
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        for name, (report, section, row, height) in PICTURES.items():
+        for name, (report, group, section, height) in PICTURES.items():
             size = {"width": 1280, "height": height}
             page = browser.new_page(viewport=size, color_scheme=theme, device_scale_factor=1.5)
             page.goto((folder / f"{report}.html").as_uri())
-            if row:
-                prompt, model = row.split()
-                page.locator(".row", has_text=prompt).filter(has_text=model).click()
+            if group:
+                page.locator(".cell").first.click()
+                page.get_by_label("Prompt").select_option(group[0])
+                page.get_by_label("Model").select_option(group[1])
             if section:
                 page.evaluate("id => document.getElementById(id).scrollIntoView()", section)
+            page.mouse.move(0, 0)
             page.screenshot(path=IMAGES / f"{name}-{theme}.png")
         browser.close()
 

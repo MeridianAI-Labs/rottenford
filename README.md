@@ -14,7 +14,7 @@ rottenford sends the same prompts many times, or reads the responses you already
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/report-dark.png">
-  <img src="docs/images/report-light.png" alt="Top of a report. For each problem: the question, the wrong answer that came back most, the answer key, and a bar per model with how often it gave that answer.">
+  <img src="docs/images/report-light.png" alt="The report. Two models, 85 and 30 percent wrong. A chart that separates problems with one repeated mistake from problems with many different ones, and a list of the mistakes that repeat most.">
 </picture>
 
 ## What an average hides
@@ -29,7 +29,7 @@ count the legs and skip the word "pairs". Taking the most common answer would no
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/responses-dark.png">
-  <img src="docs/images/responses-light.png" alt="The farm problem in the report: error rate 78 percent with its interval, the answers 80 and 40 with their counts, and the full text of the responses that said 80.">
+  <img src="docs/images/responses-light.png" alt="The farm problem in the report: 78 percent wrong with its interval, the answers 80 and 40 with their counts, and the full text of the responses that said 80.">
 </picture>
 
 Other problems fail differently. In the picture below, a wide red block is one wrong answer that kept coming back,
@@ -54,7 +54,8 @@ rottenford demo arithmetic    # 3,200 real answers from two Llama 3 models: what
 rottenford demo stories       # 1,325 real stories from seven models: what repeats
 ```
 
-Each command prints a summary and writes one HTML file that works offline, in light and dark. No key and no request to
+Each command prints a summary and writes one HTML file that works offline, in light and dark. Start at its overview and
+select any bar, point or cell to read the responses behind it. No key and no request to
 any model. Without uv, `pip install .` in a virtual environment does the same.
 
 The arithmetic answers come from [Large Language Monkeys](https://arxiv.org/abs/2407.21787) (Brown et al., 2024). The
@@ -104,6 +105,8 @@ OpenAI, Anthropic, Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI, Together, F
 any other OpenAI-compatible address, use `provider = "openai"` with its `base_url` and `api_key_env`. A key is only sent
 to its own provider, and never appears in the results or the report.
 
+- **While it runs.** The terminal shows a bar per model, the money spent and the time left. At the end it opens the
+  report in your browser, unless you pass `--no-open`, work over ssh or run it from a script.
 - **Stopping and resuming.** Every response is written as it arrives. Run the same command again and it asks only
   for what is missing. If you changed the prompt or the parameters, it refuses to mix old and new responses.
 - **Spending.** Before each attempt the tool reserves the most that attempt could cost, so parallel requests cannot
@@ -172,6 +175,15 @@ with 0 when every interval is within its limit, 1 when at least one is entirely 
 exceeded but the data cannot settle everything. With many groups the intervals widen so that the confidence level
 holds for all of them at once. `--overall` checks the mean over a prompt set instead of each prompt.
 [examples/github-actions.yml](examples/github-actions.yml) is a complete job.
+
+## The same prompt in several models
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/answers-dark.png">
+  <img src="docs/images/answers-light.png" alt="Table of cities by model, darker where a model picks a city more often. One model says Rotterdam in 94 percent of its stories, another says Lagos in 68 percent.">
+</picture>
+
+Seven models were asked for a story about a morning in the year 2100, in any city. Each has its own favorite.
 
 ## Patterns you did not ask about
 
