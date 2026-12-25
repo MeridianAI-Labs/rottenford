@@ -184,9 +184,13 @@ def check_ready(jobs: list[Job], cap: float | None) -> dict[str, str | None]:
     """Fail before the first request: missing keys, unknown prices, uncapped output."""
     keys: dict[str, str | None] = {}
     for m in {j.model.id: j.model for j in jobs}.values():
-        keys[m.id] = os.environ.get(m.api_key_env) if m.api_key_env else None
-        if m.api_key_env and not keys[m.id]:
+        key = keys[m.id] = os.environ.get(m.api_key_env, "").strip() if m.api_key_env else None
+        if m.api_key_env and not key:
             raise DataError(f"model {m.id}: set {m.api_key_env} in the environment or in a .env file by the study")
+        if key and not (key.isascii() and key.isprintable()):  # It would not fit in a header.
+            raise DataError(
+                f"model {m.id}: {m.api_key_env} has line breaks or odd characters inside. Copy the key again"
+            )
         if m.price is None:
             raise DataError(
                 f"model {m.id}: add price = {{ input = ..., output = ... }} in dollars per million tokens, "
@@ -268,6 +272,11 @@ async def collect(
         except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as e:
             sample.error = f"{type(e).__name__}: {e}"
             return 0.0
+        except (httpx.LocalProtocolError, httpx.UnsupportedProtocol, httpx.InvalidURL) as e:
+            # Nothing was sent. The message can quote a header, so it stays out of the file.
+            raise _Rejected(
+                f"{type(e).__name__}: the request is not valid HTTP. Check base_url and headers", True
+            ) from None
         except httpx.RequestError as e:
             actual = worst  # The server may have finished and billed a reply that never arrived.
             sample.error = f"{type(e).__name__}: {e}"

@@ -121,7 +121,9 @@ def test_tiny_reports_open(show, make, texts, expect):
 
 
 def test_a_group_without_responses_opens(show, make):
-    samples = make(["one", "two"] * 10, "p", "fine", expect=["one"]) + make([""] * 3, "p", "lost", expect=["one"], status="error")
+    samples = make(["one", "two"] * 10, "p", "fine", expect=["one"]) + make(
+        [""] * 3, "p", "lost", expect=["one"], status="error"
+    )
     page = show(analyze(samples, [Extractor("answer", "whole")]))
     page.get_by_role("button", name="By outcome").click()
     assert "NaN" not in page.locator("main").inner_text()

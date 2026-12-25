@@ -136,6 +136,29 @@ def test_keys_never_reach_the_file(tmp_path, monkeypatch):
     assert "sk-very-secret" not in out.read_text() and "[key]" in out.read_text()
 
 
+def test_a_key_with_a_line_break_is_trimmed_or_refused(tmp_path, monkeypatch):
+    m = Model("m", "openai", "x", "http://fake/v1", "MY_KEY", price=(0, 0))
+    work = plan(study(1, [m]), tmp_path / "r.jsonl")
+    monkeypatch.setenv("MY_KEY", " sk-very-secret\n")
+    assert check_ready(work.jobs, None) == {"m": "sk-very-secret"}
+    monkeypatch.setenv("MY_KEY", "sk-very\nsecret")
+    with pytest.raises(DataError, match="MY_KEY") as e:
+        check_ready(work.jobs, None)
+    assert "secret" not in str(e.value)
+
+
+@pytest.mark.parametrize("error", [httpx.LocalProtocolError("Illegal header value b'sk'"), httpx.InvalidURL("odd")])
+def test_a_request_that_cannot_be_sent_costs_nothing(tmp_path, error):
+    out = tmp_path / "r.jsonl"
+
+    def handler(r):
+        raise error
+
+    result = go(plan(study(9, [model(concurrency=1, **PAID)]), out), out, handler, cap=1)
+    assert (result.sent, result.usd, result.stopped) == (1, 0, "rejected")
+    assert "sk" not in load(out)[0].error
+
+
 def test_cap_holds_with_many_requests_in_flight(tmp_path):
     """Every reply costs the most it can, and 50 requests run at once."""
     out = tmp_path / "r.jsonl"
