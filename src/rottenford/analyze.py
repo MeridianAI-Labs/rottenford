@@ -259,7 +259,7 @@ def _vote(values: list[Value], verdicts: list[bool | None], level: float) -> dic
     n, answers = len(values), [(c, right[key]) for key, c in seen.items()]
     curve = []
     for k in VOTES:
-        if k == 1 or 5 * k <= n:  # Fewer than five separate votes say nothing about the next one.
+        if n and (k == 1 or 5 * k <= n):  # Fewer than five separate votes say nothing about the next one.
             value = stats.vote_accuracy(answers, n, k)
             curve.append({"votes": k, "value": value, "ci": stats.vote_interval(value, n, k, level)})
     return {"favorite": stats.favorite(answers, n, level), "curve": curve}
@@ -463,8 +463,8 @@ def _mean_error_rate(fields: list[dict[str, Any]], level: float) -> dict[str, An
 
 def _mean_vote(fields: list[dict[str, Any]], level: float) -> dict[str, Any] | None:
     """The vote curve over a fixed set of prompts, at the sizes that every prompt has."""
-    judged = [f for f in fields if "errors" in f]
-    if not judged:
+    judged = [f for f in fields if "errors" in f and f["n"]]
+    if not any(f["errors"]["right"] + f["errors"]["wrong"] for f in judged):
         return None
     curve = []
     for points in zip(*(f["errors"]["vote"]["curve"] for f in judged), strict=False):

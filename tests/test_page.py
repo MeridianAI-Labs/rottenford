@@ -118,3 +118,19 @@ def test_model_text_stays_text(show, make):
 def test_tiny_reports_open(show, make, texts, expect):
     page = show(analyze(make(texts, expect=expect), [Extractor("answer", "whole")]))
     assert list(visit(page))
+
+
+def test_a_group_without_responses_opens(show, make):
+    samples = make(["one", "two"] * 10, "p", "fine", expect=["one"]) + make([""] * 3, "p", "lost", expect=["one"], status="error")
+    page = show(analyze(samples, [Extractor("answer", "whole")]))
+    page.get_by_role("button", name="By outcome").click()
+    assert "NaN" not in page.locator("main").inner_text()
+    for _ in visit(page):
+        assert "NaN" not in page.locator("main").inner_text()
+
+
+def test_nothing_judged_is_not_called_right(show, make):
+    samples = [s for p in ("a", "b") for s in make([("no", "refusal")] * 20, p, expect=["one"])]
+    page = show(analyze(samples, [Extractor("answer", "whole")]))
+    assert "No response could be judged" in page.locator(".headline").inner_text()
+    assert page.locator("#voting").count() == 0

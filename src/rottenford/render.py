@@ -120,8 +120,9 @@ def _votes(report: dict[str, Any]) -> list[str]:
     name = report["fields"][0]["name"]
     found = {o["model"]: o["vote"] for o in report["overall"] if o["field"] == name and o["vote"]}
     for g in report["groups"]:
-        if g["model"] not in found and "errors" in (x := g["fields"][name]):
-            vote = x["errors"]["vote"]
+        e = g["fields"][name].get("errors")
+        if g["model"] not in found and e and e["right"] + e["wrong"]:
+            vote = e["vote"]
             found[g["model"]] = {"curve": vote["curve"], "favorites": {vote["favorite"]: 1}}
     sizes = sorted({c["votes"] for v in found.values() for c in v["curve"]})
     if len(sizes) < 2:

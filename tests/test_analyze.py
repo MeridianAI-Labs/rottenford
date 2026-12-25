@@ -42,6 +42,20 @@ def test_errors_are_kept_apart_from_non_answers(make):
     assert (g["cut_off"], g["refused"]) == (1, 1)
 
 
+def test_a_group_where_every_request_failed(make):
+    lost = make([""] * 6, prompt="lost", expect=["3"], status="error")
+    report = analyze(lost + make(["3"] * 20, prompt="fine", expect=["3"]), [WHOLE])
+    assert report["groups"][0]["fields"]["answer"]["errors"]["vote"]["curve"] == []
+    (overall,) = report["overall"]
+    assert overall["vote"]["prompts"] == 1 and overall["vote"]["curve"][-1]["value"] == 1
+    assert "none judged" in terminal(report)
+
+
+def test_nothing_judged_gives_no_vote(make):
+    report = analyze(make([("no", "refusal")] * 20, expect=["3"]), [WHOLE])
+    assert "Right answers when" not in terminal(report)
+
+
 def test_kinds_of_error():
     def kind(counts):
         return error_kind(*modal_interval(max(counts), sum(counts)))

@@ -260,7 +260,9 @@ function findingText() {
   const evidence = (m) => `${count(m.repeated)} of its ${count(m.wrong)} wrong answers repeat ${m.groups.length > 1 ? "the most common mistake of their prompt" : "one mistake"}.`;
   if (same) return { text: `When ${same.name} is wrong, ${percent(share(same))} of the time it is the same mistake again.`, evidence: evidence(same) };
   const worst = models.filter((m) => m.rate).sort((a, b) => b.rate.value - a.rate.value)[0];
-  if (!worst?.wrong) return { text: "No wrong answers.", evidence: `In ${count(R.responses.length)} responses.` };
+  const judged = d3.sum(G, (g) => { const e = field(g).errors; return e ? e.right + e.wrong : 0; });
+  if (!judged) return { text: "No response could be judged.", evidence: "None of them has an answer to compare with the right one. The reasons are in each prompt." };
+  if (!worst?.wrong) return { text: "No wrong answers.", evidence: `In ${count(judged)} judged responses.` };
   return { text: `${worst.name} is wrong ${percent(worst.rate.value)} of the time.`, evidence: evidence(worst) };
 }
 
@@ -297,7 +299,7 @@ function dotRows(every) {
     share: (groups) => {
       const mine = new Set(groups);
       const here = every.filter((d) => mine.has(d.group));
-      return here.filter(has).length / here.length;
+      return here.length ? here.filter(has).length / here.length : null;
     },
   });
   if (isJudged()) return dotKinds(every).map(([kind, text]) => row(text, (d) => d.kind === kind));
@@ -335,7 +337,7 @@ function cellText(g) {
 }
 
 function dotLabel(l) {
-  if (l.type === "row") return h("div", { class: "dot-row" }, h("strong", {}, l.text), ` ${percent(l.share)}`);
+  if (l.type === "row") return h("div", { class: "dot-row" }, h("strong", {}, l.text), l.share === null ? " –" : ` ${percent(l.share)}`);
   if (l.type === "head") {
     const { rate, groups: mine } = modelErrors(l.model);
     return h("div", { class: "dot-head" }, h("h2", {}, l.model), rate && [
@@ -560,7 +562,7 @@ const FAVORITES = {
 };
 
 function voteLines(name) {
-  const mine = G.map((g, i) => ({ g, i, vote: field(g).errors?.vote })).filter((x) => x.g.model === name && x.vote);
+  const mine = G.map((g, i) => ({ g, i, vote: field(g).errors?.vote })).filter((x) => x.g.model === name && x.vote?.curve.length);
   const mean = R.overall.find((o) => o.model === name && o.field === state.field)?.vote?.curve ?? mine[0]?.vote.curve ?? [];
   return { name, mine, mean };
 }
@@ -588,7 +590,8 @@ function votePlot({ mine, mean }) {
 }
 
 function voting() {
-  const models = modelNames().map(voteLines).filter((m) => m.mean.length > 1);
+  const judged = ({ g }) => field(g).errors.right + field(g).errors.wrong > 0;
+  const models = modelNames().map(voteLines).filter((m) => m.mean.length > 1 && m.mine.some(judged));
   if (!models.length) return null;
   const light = (event, group) => {
     const panel = event.currentTarget.closest(".vote");
