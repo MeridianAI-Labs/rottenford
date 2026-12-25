@@ -55,6 +55,8 @@ def test_prompt_sets_from_jsonl_and_csv(tmp_path):
         (MODEL + 'provider = "anthropic"\n' + PROMPT, "max_tokens"),
         (MODEL + "price = { input = 1 }\n" + PROMPT, "input and output"),
         (MODEL + "params = { n = 5 }\n" + PROMPT, "cannot set n"),
+        (MODEL + "params = { max_tokens = -5 }\n" + PROMPT, "max_tokens must be"),
+        (MODEL + "params = { max_tokens = true }\n" + PROMPT, "max_tokens must be"),
         (MODEL + PROMPT + '[[extract]]\nregex = "a"\njson = "b"\n', "exactly one"),
         (MODEL + PROMPT + '[[extract]]\nmodel = "Which city?"\nreader = "z"\n', "reader"),
         (MODEL + PROMPT + 'verify = "regex:("\n', "bad pattern"),

@@ -256,6 +256,9 @@ def _model(t: dict[str, Any], i: int) -> Model:
         raise DataError(f"{where}: params cannot set {', '.join(sorted(clash))}")
     if provider == "anthropic" and "max_tokens" not in params:
         raise DataError(f"{where}: the Anthropic API requires params.max_tokens")
+    for name in OUTPUT_CAPS:  # A negative limit would lower the estimate that the spending cap relies on.
+        if name in params and (type(params[name]) is not int or params[name] < 1):
+            raise DataError(f"{where}: params.{name} must be a whole number of at least 1")
     if t.get("concurrency", 8) < 1:
         raise DataError(f"{where}: concurrency must be at least 1")
     return Model(
