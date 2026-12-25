@@ -115,6 +115,30 @@ def test_rejection_stops_the_model_but_not_the_others(tmp_path):
     assert result.ok == 50 and result.failed <= 2 and result.stopped == "rejected"
 
 
+def test_a_model_that_never_answers_is_given_up(tmp_path):
+    out = tmp_path / "r.jsonl"
+
+    def handler(r):
+        if r.headers.get("x-who"):
+            raise httpx.ConnectError("refused")
+        return reply()
+
+    work = plan(study(50, [model("down", concurrency=2, headers={"x-who": "down"}), model("up")]), out)
+    result = go(work, out, handler, max_attempts=3)
+    assert (result.ok, result.failed, result.stopped) == (50, 2, "silent")
+
+
+def test_a_model_that_answered_once_is_not_given_up(tmp_path):
+    out, calls = tmp_path / "r.jsonl", []
+
+    def handler(r):
+        calls.append(r)
+        return httpx.Response(503) if 2 <= len(calls) <= 4 else reply()
+
+    result = go(plan(study(9, [model(concurrency=1)]), out), out, handler, max_attempts=3)
+    assert (result.ok, result.failed, result.stopped) == (8, 1, None)
+
+
 def test_a_rejected_prompt_does_not_stop_the_set(tmp_path):
     out = tmp_path / "r.jsonl"
     prompts = [Prompt("fine", "Hi"), Prompt("banned", "BAD")]

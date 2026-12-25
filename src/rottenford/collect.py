@@ -228,6 +228,7 @@ async def collect(
     # Where requests are pointless: (model, None) for the whole model, (model, prompt) for one prompt.
     dead: set[tuple[str, str | None]] = set()
     answered: set[tuple[str, str]] = set()
+    silent: set[str] = set()  # Models that used up every attempt of a request before answering any.
     writer = Appender(out)
     by_model: dict[str, deque[Job]] = {}
     for job in jobs:
@@ -315,6 +316,9 @@ async def collect(
                 wait = await attempt(client, job, sample)
                 if wait is None:
                     break
+                if tries + 1 == max_attempts and not any(model_id == m.id for model_id, _ in answered):
+                    silent.add(m.id)
+                    dead.add((m.id, None))
                 if tries + 1 == max_attempts or stop.is_set():
                     break
                 pause = max(wait, min(60.0, backoff * 2**tries) * random.uniform(0.5, 1))
@@ -374,5 +378,5 @@ async def collect(
         except (NotImplementedError, RuntimeError, ValueError):
             pass
     if dead and not result.stopped:
-        result.stopped = "rejected"
+        result.stopped = "silent" if dead == {(m, None) for m in silent} else "rejected"
     return result

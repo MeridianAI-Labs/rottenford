@@ -292,6 +292,7 @@ def _collect(work: Plan, out: Path, cap: float | None, paid: float) -> Outcome:
             "budget": "the next request could have passed the spending cap",
             "interrupted": "you interrupted it",
             "rejected": "an endpoint rejected the requests",
+            "silent": "a model failed every attempt before giving a single answer. Check that its address is up",
         }[result.stopped]
         then = "Raise max_usd, or pass --max-usd," if result.stopped == "budget" else "Run the same command"
         print(f"Stopped early: {why}. {then} to continue.")
