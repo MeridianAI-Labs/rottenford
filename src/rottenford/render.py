@@ -138,6 +138,7 @@ def html(report: dict[str, Any]) -> str:
         "STYLE": fonts + (page / "style.css").read_text(encoding="utf-8"),
         "MARK": re.sub(r"^<svg[^>]*>|</svg>\s*$", "", mark),
         "ICON": base64.b64encode(mark.replace("#141413", "#87867f").encode()).decode(),
+        "LIBRARY": (page / "d3.min.js").read_text(encoding="utf-8"),
         "SCRIPT": (page / "script.js").read_text(encoding="utf-8"),
         "DATA": data.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029"),
     }
