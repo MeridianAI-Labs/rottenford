@@ -173,6 +173,20 @@ def test_a_removed_prompt_leaves_the_report(study_file, server, capsys):
     assert [g["prompt"] for g in json.loads(Path("r.json").read_text())["groups"]] == ["sum"]
 
 
+def test_a_removed_prompt_is_not_read_again(study_file, server, capsys):
+    assert main(["run", "quiz.toml", "--yes"]) == 0
+    (study_file / "q.jsonl").write_text('{"id": "sum", "text": "2 + 2?", "expect": 4}\n')
+    study = (
+        (study_file / "quiz.toml")
+        .read_text()
+        .replace("regex = 'Answer: (.+)'", 'model = "The number?"\nreader = "fake"')
+    )
+    (study_file / "quiz.toml").write_text(study)
+    assert main(["run", "quiz.toml", "--yes"]) == 0
+    assert server[1].calls == 60 + 30, "only the prompt still in the study is read"
+    assert capsys.readouterr().err.count("Left out 30") == 1
+
+
 def test_providers_reads_the_env_file_of_a_study(study_file, tmp_path, monkeypatch, capsys):
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     (tmp_path / "sub").mkdir()

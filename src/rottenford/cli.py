@@ -239,10 +239,11 @@ def _run_study(args: argparse.Namespace, study: Study, out: Path, cap: float | N
     result = _collect(work, out, cap, paid)
     complete = result.ok == len(work.jobs)
     paid += result.usd
+    samples = _of_study(study, load(out)) if out.exists() else []
     for e in readers:
         if result.stopped:
             break
-        labels = plan_labels(study, e, load(out), _labels_file(out, e))
+        labels = plan_labels(study, e, samples, _labels_file(out, e))
         print(f"\nExtraction of {e.name!r} by {e.model}:\n{labels.summary(cap)}")
         if labels.jobs and not args.yes and not _confirm():
             return 4
@@ -250,7 +251,6 @@ def _run_study(args: argparse.Namespace, study: Study, out: Path, cap: float | N
         paid += done.usd
         complete &= done.ok == len(labels.jobs)
         result.stopped = done.stopped
-    samples = _of_study(study, load(out)) if out.exists() else []
     if any(s.status == "ok" for s in samples):
         _attach_labels(study, out)
         report = _analyze_study(study, samples)
