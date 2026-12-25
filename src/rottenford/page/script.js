@@ -850,7 +850,7 @@ function groupDots() {
     dots, describe: describeDot, onpick: (d) => openResponse(d.id), same: (a, b) => (a.key === null ? a === b : a.key === b.key), drawLabel: () => h("span"),
     layout: (width) => ({ ...clustersLayout(dots, width, { panels: [{ groups: [state.group] }], cell: width, foot: 0, head: 0 }), labels: [] }),
   });
-  if (!state.pattern && dots.some(chosen)) small.show(chosen);
+  if (!state.pattern && state.answer && dots.some(chosen)) small.show(chosen);
   if (state.pattern) {
     const [from] = G[state.group].responses;
     const having = new Set(state.pattern.responses.map((i) => from + i));
