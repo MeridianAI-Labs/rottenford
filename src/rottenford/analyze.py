@@ -15,6 +15,7 @@ from .patterns import find_patterns, share_elsewhere
 from .store import REFUSED, TRUNCATED, DataError, Sample, one_answer_key
 
 SCHEMA = 1
+VOTES = (1, 3, 5, 10, 20, 50)
 Group = tuple[str, str]
 
 
@@ -237,6 +238,7 @@ def _errors(
         ),
         "dominant": None,
         "kind": "none",
+        "vote": _vote(values, verdicts, level),
     }
     if k:
         top = wrong.most_common(1)[0][1]
@@ -244,6 +246,23 @@ def _errors(
         out["dominant"] = {"share": top / k, "ci": (lo, hi)}
         out["kind"] = error_kind(lo, hi)
     return out
+
+
+def _vote(values: list[Value], verdicts: list[bool | None], level: float) -> dict[str, Any]:
+    """What would happen if only the most common of k responses were kept."""
+    seen: Counter[str] = Counter()
+    right: Counter[str] = Counter()
+    for v, ok in zip(values, verdicts, strict=True):
+        if v.key is not None:
+            seen[v.key] += 1
+            right[v.key] += ok is True
+    n, answers = len(values), [(c, right[key]) for key, c in seen.items()]
+    curve = []
+    for k in VOTES:
+        if k == 1 or 5 * k <= n:  # Fewer than five separate votes say nothing about the next one.
+            value = stats.vote_accuracy(answers, n, k)
+            curve.append({"votes": k, "value": value, "ci": stats.vote_interval(value, n, k, level)})
+    return {"favorite": stats.favorite(answers, n, level), "curve": curve}
 
 
 def _near_misses(errors: dict[str, Any], extractor: Extractor) -> str | None:
@@ -395,6 +414,7 @@ def _overall(groups: list[dict[str, Any]], extractors: Sequence[Extractor], leve
             row["error_rate"] = _mean_error_rate(fields, level)
             kinds = Counter(f["errors"]["kind"] for f in fields if "errors" in f)
             row["error_kinds"] = dict(kinds)
+            row["vote"] = _mean_vote(fields, level)
             row["missing"] = dict(sum((Counter(f["missing"]) for f in fields), Counter()))
             out.append(row)
     return out
@@ -439,3 +459,17 @@ def _mean_error_rate(fields: list[dict[str, Any]], level: float) -> dict[str, An
         "ci_like_these": stats.mean_like_these(rates, level),
         "prompts": len(found),
     }
+
+
+def _mean_vote(fields: list[dict[str, Any]], level: float) -> dict[str, Any] | None:
+    """The vote curve over a fixed set of prompts, at the sizes that every prompt has."""
+    judged = [f for f in fields if "errors" in f]
+    if not judged:
+        return None
+    curve = []
+    for points in zip(*(f["errors"]["vote"]["curve"] for f in judged), strict=False):
+        k, mean = points[0]["votes"], sum(p["value"] for p in points) / len(points)
+        ci = stats.mean_share_interval(mean, [f["n"] // k for f in judged], level)
+        curve.append({"votes": k, "value": mean, "ci": ci})
+    favorites = Counter(f["errors"]["vote"]["favorite"] for f in judged)
+    return {"prompts": len(judged), "favorites": dict(favorites), "curve": curve}
