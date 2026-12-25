@@ -128,8 +128,9 @@ to its own provider, and never appears in the results or the report.
 - **Spending.** Before each attempt the tool reserves the most that attempt could cost, so parallel requests cannot
   pass `max_usd` together. The limit depends on the prices you enter: they are never guessed. Tools that
   the provider runs itself, such as web search, are the exception: what they add to the bill is not reserved.
-- **Retries.** Network failures, rate limits and server errors are retried. A strange, empty or refused answer never
-  is, because retrying until the answer looks right changes what is being measured.
+- **Retries.** Network failures, rate limits and server errors are retried. A model that uses up every attempt without
+  answering once is given up. A strange, empty or refused answer is never asked again, because retrying until the answer
+  looks right changes what is being measured.
 
 ### Reading the answer out of the text
 
