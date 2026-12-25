@@ -13,14 +13,19 @@ from rottenford.store import load, write_new
 
 @pytest.fixture
 def server():
+    lock = threading.Lock()
+
     class Handler(BaseHTTPRequestHandler):
         calls = 0
+        sums = 0  # Requests arrive in any order, so each question has its own count.
 
         def do_POST(self):
             asked = json.loads(self.rfile.read(int(self.headers["content-length"])))
-            type(self).calls += 1
             question = asked["messages"][-1]["content"]
-            answer = "Answer: 5" if "2 + 2" in question and self.calls % 3 == 0 else "Answer: 4"
+            with lock:
+                type(self).calls += 1
+                type(self).sums += "2 + 2" in question
+                answer = "Answer: 5" if "2 + 2" in question and self.sums % 3 == 0 else "Answer: 4"
             body = json.dumps(
                 {
                     "model": asked["model"],
