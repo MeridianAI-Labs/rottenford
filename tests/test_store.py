@@ -1,8 +1,10 @@
 import json
+import zipfile
 from pathlib import Path
 
 import pytest
 
+from rottenford.cli import main
 from rottenford.store import Appender, DataError, Sample, import_inspect, import_jsonl, load, only_run, spent, write_new
 
 DATA = Path(__file__).parent / "data"
@@ -79,6 +81,46 @@ def test_import_inspect_log():
     assert samples[0].prompt == "Name a city" and samples[0].expect == ["City"] and samples[0].stop_reason == "stop"
     with pytest.raises(DataError, match="Inspect"):
         import_inspect(DATA / "stories_expected.json")
+
+
+def test_import_inspect_eval_file(tmp_path):
+    """The same for the binary format: two questions, three epochs."""
+    log = DATA / "inspect_log.eval"
+    samples = import_inspect(log)
+    assert [(s.prompt_id, s.index, s.text) for s in samples] == [
+        ("cap", 0, "80"),
+        ("cap", 1, "Paris"),
+        ("cap", 2, "Lyon"),
+        ("farm", 0, "40"),
+        ("farm", 1, "80"),
+        ("farm", 2, "Paris"),
+    ]
+    assert samples[3].expect == ["40"] and samples[3].prompt == "How many pairs of legs?"
+    assert main(["import", str(log), "-o", str(tmp_path / "out.jsonl")]) == 0  # The suffix is enough.
+    assert load(tmp_path / "out.jsonl") == samples
+
+
+def test_import_inspect_run_that_was_cut_short(tmp_path):
+    """Without a header the start record says which model it was."""
+    log = tmp_path / "x.eval"
+    messages = [
+        {"role": "system", "content": "Be brief"},
+        {"role": "user", "content": [{"type": "text", "text": "Hi"}]},
+    ]
+    sample = {"id": 1, "epoch": 1, "input": messages, "output": {"completion": "Hello"}}
+    with zipfile.ZipFile(log, "w") as z:
+        z.writestr("_journal/start.json", json.dumps({"eval": {"model": "m"}}))
+        z.writestr("samples/1_epoch_1.json", json.dumps(sample))
+    [one] = import_inspect(log)
+    assert (one.model_id, one.prompt, one.text) == ("m", "Hi", "Hello")
+
+
+@pytest.mark.parametrize("name", ["missing.eval", "text.eval", "missing.json"])
+def test_import_inspect_reports_a_bad_file(tmp_path, name):
+    if name == "text.eval":
+        (tmp_path / name).write_text("not a zip")
+    with pytest.raises(DataError, match="no such file" if "missing" in name else "not an Inspect log"):
+        import_inspect(tmp_path / name)
 
 
 def test_foreign_file_gets_a_hint(tmp_path):

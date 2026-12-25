@@ -115,7 +115,7 @@ def _parser() -> argparse.ArgumentParser:
     p = add("import", _import, "Convert responses collected elsewhere.")
     p.add_argument("source", type=Path)
     p.add_argument("-o", "--out", type=Path, required=True)
-    p.add_argument("--format", choices=["jsonl", "inspect"], default="jsonl", help="inspect: a JSON eval log")
+    p.add_argument("--format", choices=["jsonl", "inspect"], help="default: inspect for a .eval file, jsonl for others")
     p.add_argument("--text-field", default="text", help="field with the response, dotted for nested ones")
     p.add_argument("--model-field")
     p.add_argument("--prompt-field", help="field that says which prompt a row answers")
@@ -331,7 +331,7 @@ def _analyze_study(study: Study, samples: list[Sample], **options: Any) -> dict[
 
 
 def _import(args: argparse.Namespace) -> int:
-    if args.format == "inspect":
+    if (args.format or ("inspect" if args.source.suffix == ".eval" else "jsonl")) == "inspect":
         samples = import_inspect(args.source)
     else:
         samples = import_jsonl(

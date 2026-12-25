@@ -10,6 +10,14 @@ from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
+if sys.version_info >= (3, 14):
+    import zipfile
+else:
+    try:
+        from backports.zstd import zipfile  # The standard one learned to read Zstandard in 3.14.
+    except ImportError:
+        import zipfile
+
 if sys.platform == "win32":
     import msvcrt
 else:
@@ -243,16 +251,38 @@ def as_expected(value: Any) -> list[str]:
     return [t for i in items if (t := i if isinstance(i, str) else json.dumps(i, ensure_ascii=False)).strip()]
 
 
-def import_inspect(path: Path) -> list[Sample]:
-    """An Inspect eval log in JSON format. Each epoch of a sample is one response."""
+def _read_json_log(path: Path) -> tuple[str, list[dict[str, Any]]]:
+    log = json.loads(path.read_text(encoding="utf-8"))
+    return log["eval"]["model"], log.get("samples") or []
+
+
+def _read_eval(path: Path) -> tuple[str, list[dict[str, Any]]]:
+    """A `.eval` log is a zip with a header and one JSON file per sample and epoch, compressed with Zstandard."""
+    if not zipfile.is_zipfile(path):
+        path.stat()  # A missing file is reported as missing.
+        raise ValueError("not a zip")
     try:
-        log = json.loads(path.read_text(encoding="utf-8"))
-        model = log["eval"]["model"]
-        rows = log.get("samples") or []
-    except (ValueError, KeyError, TypeError):
+        with zipfile.ZipFile(path) as log:
+            names = log.namelist()
+            # A run that was cut short has no header yet, and its start record has the same fields.
+            header = json.loads(log.read("header.json" if "header.json" in names else "_journal/start.json"))
+            rows = [json.loads(log.read(n)) for n in names if n.startswith("samples/") and n.endswith(".json")]
+    except NotImplementedError:
         raise DataError(
-            f"{path}: not an Inspect JSON log. For .eval files run `inspect log convert --to json` first."
+            f"{path}: this Python cannot read Zstandard. Use Python 3.14, or install the extra: rottenford[inspect]"
         ) from None
+    rows.sort(key=lambda row: (str(row["id"]), row.get("epoch") or 0))
+    return header["eval"]["model"], rows
+
+
+def import_inspect(path: Path) -> list[Sample]:
+    """An Inspect eval log, `.eval` or JSON. Each epoch of a sample is one response."""
+    try:
+        model, rows = _read_eval(path) if path.suffix == ".eval" else _read_json_log(path)
+    except FileNotFoundError:
+        raise DataError(f"{path}: no such file") from None
+    except (ValueError, KeyError, TypeError):
+        raise DataError(f"{path}: not an Inspect log") from None
     out = []
     for row in rows:
         output = row.get("output") or {}
@@ -267,7 +297,7 @@ def import_inspect(path: Path) -> list[Sample]:
                 status="error" if failure else "ok",
                 error=str(failure.get("message", failure))[:300] if isinstance(failure, dict) else None,
                 text=output.get("completion") or "",
-                prompt=row["input"] if isinstance(row.get("input"), str) else None,
+                prompt=_question(row.get("input")),
                 expect=as_expected(row.get("target") or None),
                 model_requested=model,
                 model_returned=output.get("model"),
@@ -277,6 +307,19 @@ def import_inspect(path: Path) -> list[Sample]:
             )
         )
     return _number(out)
+
+
+def _question(asked: Any) -> str | None:
+    """The text of an Inspect input, which is a string or a list of chat messages."""
+    if isinstance(asked, str):
+        return asked
+    texts = []
+    for message in asked if isinstance(asked, list) else []:
+        content = message.get("content")
+        parts = content if isinstance(content, list) else [{"text": content}]
+        if message.get("role") == "user":
+            texts += [part["text"] for part in parts if isinstance(part.get("text"), str)]
+    return "\n\n".join(texts) or None
 
 
 def _number(samples: Iterable[Sample]) -> list[Sample]:

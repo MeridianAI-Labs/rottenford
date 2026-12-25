@@ -16,6 +16,10 @@ classifiers = [
 ]
 dependencies = ["httpx>=0.27,<1"]
 
+[project.optional-dependencies]
+# Reads Inspect's .eval files. Python 3.14 does it alone.
+inspect = ["backports.zstd>=1; python_version < '3.14'"]
+
 [project.urls]
 Homepage = "https://meridianpapers.com"
 Repository = "https://github.com/MeridianAI-Labs/rottenford"
@@ -32,6 +36,7 @@ dev = [
     "scipy>=1.14",
     "numpy>=2",
     "pytest-xdist>=3.9.0",
+    "backports-zstd>=1; python_version < '3.14'",
 ]
 
 [build-system]
