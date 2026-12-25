@@ -4,19 +4,25 @@ from __future__ import annotations
 
 import json
 import sys
+import zlib
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
-if sys.version_info >= (3, 14):
-    import zipfile
-else:
-    try:
-        from backports.zstd import zipfile  # The standard one learned to read Zstandard in 3.14.
-    except ImportError:
+DAMAGED: tuple[type[Exception], ...] = (zlib.error, EOFError)
+try:  # The standard library learned to read Zstandard in 3.14.
+    if sys.version_info >= (3, 14):
         import zipfile
+
+        from compression.zstd import ZstdError
+    else:
+        from backports.zstd import ZstdError, zipfile
+    DAMAGED += (ZstdError,)
+except ImportError:
+    import zipfile
+DAMAGED += (zipfile.BadZipFile,)
 
 if sys.platform == "win32":
     import msvcrt
@@ -81,6 +87,8 @@ def read_rows(path: Path, may_be_cut_off: bool = False) -> Iterator[tuple[int, d
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
         raise DataError(f"{path}: no such file") from None
+    except OSError as e:
+        raise DataError(f"{path}: {e.strerror}") from None
     except UnicodeDecodeError as e:
         raise DataError(f"{path}: not UTF-8 text ({e.reason})") from None
     lines, complete = text.split("\n"), text.endswith("\n")
@@ -104,13 +112,16 @@ def load(path: Path) -> list[Sample]:
     """Read a rottenford file. One row per key: a success replaces an earlier error."""
     kept: dict[tuple[str, str, int], Sample] = {}
     for number, row in read_rows(path, may_be_cut_off=True):
-        missing = {"prompt_id", "model_id", "index"} - row.keys()
+        missing = {name for name in ("prompt_id", "model_id", "index") if row.get(name) is None}
         if missing:
             raise DataError(
                 f"{path}:{number}: missing {', '.join(sorted(missing))}. "
                 "If this file came from another tool, run `rottenford import` on it first."
             )
-        sample = Sample(**{k: v for k, v in row.items() if k in _FIELDS})
+        sample = Sample(**{k: v for k, v in row.items() if k in _FIELDS and v is not None})
+        for name, kind in (("prompt_id", str), ("model_id", str), ("index", int), ("text", str)):
+            if not isinstance(getattr(sample, name), kind):
+                raise DataError(f"{path}:{number}: {name} must be {'a whole number' if kind is int else 'a string'}")
         old = kept.get(sample.key)
         if old is None or old.status != "ok":
             kept[sample.key] = sample
@@ -279,34 +290,37 @@ def import_inspect(path: Path) -> list[Sample]:
     """An Inspect eval log, `.eval` or JSON. Each epoch of a sample is one response."""
     try:
         model, rows = _read_eval(path) if path.suffix == ".eval" else _read_json_log(path)
+        return _number([_from_inspect(model, row) for row in rows])
     except FileNotFoundError:
         raise DataError(f"{path}: no such file") from None
-    except (ValueError, KeyError, TypeError):
+    except OSError as e:
+        raise DataError(f"{path}: {e.strerror or e}") from None
+    except DAMAGED:
+        raise DataError(f"{path}: the file is damaged or incomplete") from None
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError):
         raise DataError(f"{path}: not an Inspect log") from None
-    out = []
-    for row in rows:
-        output = row.get("output") or {}
-        choices = output.get("choices") or [{}]
-        usage = output.get("usage") or {}
-        failure = row.get("error")
-        out.append(
-            Sample(
-                prompt_id=str(row["id"]),
-                model_id=model,
-                index=0,
-                status="error" if failure else "ok",
-                error=str(failure.get("message", failure))[:300] if isinstance(failure, dict) else None,
-                text=output.get("completion") or "",
-                prompt=_question(row.get("input")),
-                expect=as_expected(row.get("target") or None),
-                model_requested=model,
-                model_returned=output.get("model"),
-                stop_reason=choices[0].get("stop_reason"),
-                input_tokens=usage.get("input_tokens"),
-                output_tokens=usage.get("output_tokens"),
-            )
-        )
-    return _number(out)
+
+
+def _from_inspect(model: str, row: dict[str, Any]) -> Sample:
+    output = row.get("output") or {}
+    choices = output.get("choices") or [{}]
+    usage = output.get("usage") or {}
+    failure = row.get("error")
+    return Sample(
+        prompt_id=str(row["id"]),
+        model_id=model,
+        index=0,
+        status="error" if failure else "ok",
+        error=str(failure.get("message", failure))[:300] if isinstance(failure, dict) else None,
+        text=output.get("completion") or "",
+        prompt=_question(row.get("input")),
+        expect=as_expected(row.get("target") or None),
+        model_requested=model,
+        model_returned=output.get("model"),
+        stop_reason=choices[0].get("stop_reason"),
+        input_tokens=usage.get("input_tokens"),
+        output_tokens=usage.get("output_tokens"),
+    )
 
 
 def _question(asked: Any) -> str | None:

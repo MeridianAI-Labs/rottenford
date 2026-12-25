@@ -75,6 +75,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     except DataError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
+    except OSError as e:
+        print(f"error: {e.filename or ''}: {e.strerror or e}", file=sys.stderr)
+        return 2
     except KeyboardInterrupt:
         return 130
 
@@ -157,13 +160,20 @@ def _reading_options(p: argparse.ArgumentParser) -> None:
     )
     p.add_argument("--normalize", choices=["basic", "number", "none"], default="basic")
     p.add_argument("--expect", action="append", default=[], help="correct answer, when there is one prompt")
-    p.add_argument("--level", type=_share, default=0.95, help="confidence level (0.95)")
+    p.add_argument("--level", type=_level, default=0.95, help="confidence level (0.95)")
 
 
 def _share(text: str) -> float:
     value = float(text)
     if not 0 <= value <= 1:
         raise argparse.ArgumentTypeError("must be between 0 and 1, such as 0.5")
+    return value
+
+
+def _level(text: str) -> float:
+    value = float(text)
+    if not 0 < value < 1:
+        raise argparse.ArgumentTypeError("must be above 0 and below 1, such as 0.95")
     return value
 
 

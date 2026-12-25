@@ -123,6 +123,32 @@ def test_import_inspect_reports_a_bad_file(tmp_path, name):
         import_inspect(tmp_path / name)
 
 
+def test_damaged_input_is_explained(tmp_path):
+    whole = (DATA / "inspect_log.eval").read_bytes()
+    middle = whole.index(b"samples/") + 40
+    damaged, odd, folder = tmp_path / "d.eval", tmp_path / "o.json", tmp_path / "f.jsonl"
+    damaged.write_bytes(whole[:middle] + b"\0" * 40 + whole[middle + 40 :])
+    odd.write_text(json.dumps({"eval": {"model": "m"}, "samples": [{"output": "text"}]}))
+    folder.mkdir()
+    for read, file, message in (
+        (import_inspect, damaged, "damaged"),
+        (import_inspect, odd, "not an Inspect log"),
+        (import_jsonl, folder, "directory|denied"),
+        (load, folder, "directory|denied"),
+    ):
+        with pytest.raises(DataError, match=f"(?i){message}"):
+            read(file)
+
+
+def test_a_row_edited_by_hand(tmp_path):
+    file = tmp_path / "x.jsonl"
+    file.write_text('{"prompt_id": "p", "model_id": "m", "index": 0, "text": null, "expect": null}\n')
+    assert load(file) == [Sample("p", "m", 0)]
+    file.write_text('{"prompt_id": "p", "model_id": "m", "index": 0, "text": 7}\n')
+    with pytest.raises(DataError, match=r"x\.jsonl:1: text must be a string"):
+        load(file)
+
+
 def test_foreign_file_gets_a_hint(tmp_path):
     file = tmp_path / "x.jsonl"
     file.write_text('{"text": "a"}\n')

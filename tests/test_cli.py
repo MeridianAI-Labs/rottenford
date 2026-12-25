@@ -116,6 +116,17 @@ def test_import_then_report(tmp_path, capsys, monkeypatch):
     assert main(["import", "raw.jsonl", "-o", "r.jsonl"]) == 2, "never overwrites"
 
 
+def test_options_and_paths_that_cannot_work(tmp_path, make, capsys):
+    file = str(tmp_path / "r.jsonl")
+    write_new(tmp_path / "r.jsonl", make(["a"] * 5))
+    for level in ("0", "1", "95"):
+        with pytest.raises(SystemExit) as e:
+            main(["report", file, "--level", level])
+        assert e.value.code == 2
+    assert main(["report", file, "--html", str(tmp_path)]) == 2
+    assert "error: " in capsys.readouterr().err
+
+
 def test_expect_needs_one_prompt(tmp_path, make, capsys):
     write_new(tmp_path / "r.jsonl", make(["a"], "p1") + make(["a"], "p2"))
     assert main(["report", str(tmp_path / "r.jsonl"), "--expect", "a"]) == 2
