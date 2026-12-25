@@ -20,8 +20,14 @@ from .providers import parse, request
 from .store import Appender, DataError, Sample, load, spent
 from .study import Model, Prompt, Study, fingerprint
 
-RETRY = {408, 409, 425, 429, 500, 502, 503, 504, 529}
+TIMED_OUT = (504, 524)
+"""A gateway stopped waiting. The model behind it may have finished, and billed."""
 OVERHEAD_TOKENS = 200
+
+
+def passing(code: object) -> bool:
+    """Whether an HTTP status is worth another try: busy, timed out or broken for now."""
+    return isinstance(code, int) and (code in (408, 409, 425, 429) or (code >= 500 and code not in (501, 505)))
 
 
 @dataclass(frozen=True)
@@ -245,7 +251,8 @@ async def collect(
         result.sent += 1
         try:
             response = await client.post(url, headers=headers, json=body, timeout=job.model.timeout)
-            if response.status_code in RETRY:
+            if passing(response.status_code):
+                actual = worst if response.status_code in TIMED_OUT else 0.0
                 sample.error = f"HTTP {response.status_code}: {response.text[:200]}"
                 try:
                     return max(0.0, float(response.headers.get("retry-after", "")))
@@ -258,7 +265,8 @@ async def collect(
             if isinstance(data, dict) and (error := data.get("error")):  # Some gateways send errors with status 200.
                 code = error.get("code") if isinstance(error, dict) else None
                 sample.error = f"error {code or ''} in a 200 reply: {json.dumps(error, ensure_ascii=False)[:200]}"
-                if code in RETRY:
+                if passing(code):
+                    actual = worst if code in TIMED_OUT else 0.0
                     return 0.0
                 raise _Rejected(sample.error, code in (401, 402, 403, 404))
             actual = worst  # From here on the call was billed. Replaced once the usage is known.

@@ -71,7 +71,7 @@ def test_a_changed_question_is_not_mixed_in(tmp_path):
         plan(study(4, [model(params={"temperature": 0})]), out)
 
 
-@pytest.mark.parametrize("failure", [429, 500, 529, httpx.ConnectError("refused"), httpx.ReadTimeout("slow")])
+@pytest.mark.parametrize("failure", [429, 500, 520, 522, 529, httpx.ConnectError("refused"), httpx.ReadTimeout("slow")])
 def test_retries_transient_failures(tmp_path, failure):
     out, calls = tmp_path / "r.jsonl", []
 
@@ -195,6 +195,19 @@ def test_a_timeout_counts_as_possibly_billed(tmp_path):
 
     go(work, out, handler, cap=1, max_attempts=2)
     assert spent(out) == pytest.approx(4 * work.jobs[0].worst_usd)
+
+
+@pytest.mark.parametrize("code,billed", [(503, 0), (504, 4), (524, 4)])
+def test_a_gateway_timeout_counts_as_possibly_billed(tmp_path, code, billed):
+    out = tmp_path / "r.jsonl"
+    work = plan(study(2, [model(concurrency=2, **PAID)]), out)
+    go(work, out, lambda r: httpx.Response(code), cap=1, max_attempts=2)
+    assert spent(out) == pytest.approx(billed * work.jobs[0].worst_usd)
+
+
+def test_a_method_the_server_lacks_is_not_retried(tmp_path):
+    out = tmp_path / "r.jsonl"
+    assert go(plan(study(9, [model(concurrency=1)]), out), out, lambda r: httpx.Response(501)).sent == 1
 
 
 def test_refuses_to_start_without_price_cap_or_limit(tmp_path, monkeypatch):
