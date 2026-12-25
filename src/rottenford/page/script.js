@@ -212,7 +212,7 @@ function heading() {
 }
 
 function overview() {
-  return isJudged() ? [finding(), everyResponse(), modelRates(), h("div", { class: "pair" }, failures(), mistakes()), groups()]
+  return isJudged() ? [finding(), everyResponse(), modelRates(), h("div", { class: "pair" }, failures(), mistakes()), voting(), groups()]
     : [finding(), everyResponse(), answersByModel(), groups()];
 }
 
@@ -552,6 +552,72 @@ function place(points) {
   return out;
 }
 
+/* Right answers if only the most common of k responses were kept: one thin line per prompt, the mean on top. */
+const FAVORITES = {
+  right: { text: "Right favorite", more: "More answers help", paint: "--right" },
+  wrong: { text: "Wrong favorite", more: "More answers hurt", paint: "--repeat" },
+  unsettled: { text: "Unsettled", more: "Too close to call", paint: "--none" },
+};
+
+function voteLines(name) {
+  const mine = G.map((g, i) => ({ g, i, vote: field(g).errors?.vote })).filter((x) => x.g.model === name && x.vote);
+  const mean = R.overall.find((o) => o.model === name && o.field === state.field)?.vote?.curve ?? mine[0]?.vote.curve ?? [];
+  return { name, mine, mean };
+}
+
+function votePlot({ mine, mean }) {
+  const x = (i) => (100 * i) / (mean.length - 1);
+  const path = (curve) => curve.slice(0, mean.length).map((c, i) => `${i ? "L" : "M"}${x(i)} ${100 - 100 * c.value}`).join("");
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  for (const [key, value] of Object.entries({ viewBox: "0 0 100 100", preserveAspectRatio: "none", "aria-hidden": "true" })) svg.setAttribute(key, value);
+  const line = (curve, kind, group) => {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    node.setAttribute("d", path(curve));
+    node.setAttribute("class", `vote-line ${kind}`);
+    if (group !== undefined) node.dataset.group = group;
+    svg.append(node);
+  };
+  if (mine.length > 1) for (const { i, vote } of mine) line(vote.curve, `is-${vote.favorite}`, i);
+  line(mean, "is-mean");
+  const last = mean.length - 1;
+  const mark = (i, side) => h("span", { class: `vote-mark ${side}`, style: `left:${x(i)}%;bottom:${100 * mean[i].value}%` }, h("b", {}, percent(mean[i].value)));
+  return h("div", { class: "vote-plot" },
+    h("div", { class: "axis-y" }, h("span", {}, "100%"), h("span", {}, "50%"), h("span", {}, "0%")),
+    h("div", { class: "vote-field" }, h("i", { class: "across", style: "bottom:50%" }), svg, mark(0, "from"), mark(last, "to")),
+    h("div", { class: "vote-sizes" }, mean.map((c, i) => h("span", { style: `left:${x(i)}%` }, c.votes))));
+}
+
+function voting() {
+  const models = modelNames().map(voteLines).filter((m) => m.mean.length > 1);
+  if (!models.length) return null;
+  const light = (event, group) => {
+    const panel = event.currentTarget.closest(".vote");
+    panel.classList.toggle("is-lit", group !== null);
+    for (const node of panel.querySelectorAll(".vote-line")) node.classList.toggle("is-near", node.dataset.group === String(group));
+  };
+  const several = models.some((m) => m.mine.length > 1);
+  const panel = (m) => {
+    const [first, last] = [m.mean[0], m.mean.at(-1)];
+    const kinds = Object.entries(FAVORITES).map(([kind, words]) => [kind, words, m.mine.filter((x) => x.vote.favorite === kind)]).filter(([, , list]) => list.length);
+    return h("div", { class: "vote" },
+      h("h3", {}, m.name),
+      h("p", { class: "vote-sum", tip: `${LEVEL} intervals: ${range(first.ci)} with one answer, ${range(last.ci)} with a vote of ${last.votes}` },
+        `Right ${percent(first.value)} of the time with one answer, ${percent(last.value)} with the most common of ${last.votes}.`),
+      votePlot(m),
+      h("dl", { class: "vote-kinds" }, kinds.map(([kind, words, list]) => h("div", {},
+        h("dt", {}, h("i", { style: `background:var(${words.paint})` }), words.more, several && h("span", { class: "muted" }, ` ${list.length}`)),
+        several && manyPrompts && h("dd", {}, list.map(({ g, i }) => h("button", {
+          class: "link", "data-key": `vote-${i}`, onclick: () => selectGroup(i),
+          onpointerenter: (event) => light(event, i), onpointerleave: (event) => light(event, null),
+          onfocus: (event) => light(event, i), onblur: (event) => light(event, null),
+        }, g.prompt)))))));
+  };
+  return h("section", { id: "voting" },
+    titled("h2", "Would asking again help?", "Ask k times and keep the most common answer: how often would it be right? Computed from every subset of k of these responses, with ties "
+      + "broken at random. Each thin line is a prompt and the thick one is their mean. A vote ends up at the model’s favorite answer, so it helps only where that answer is right."),
+    h("div", { class: "votes", style: `--columns:${Math.min(models.length, SIDE_BY_SIDE)}` }, models.map(panel)));
+}
+
 function mistakes() {
   const list = strongest(MOST_FINDINGS);
   return h("section", { id: "findings" },
@@ -832,8 +898,14 @@ function facts(f) {
       scattered: "No single error makes up a fifth of them.",
       unsettled: `It makes up ${range(e.dominant.ci)} of all errors, which leaves the kind of error open.`,
     }[e.kind];
-    const vote = e.top_is_wrong ? " It is also the most common answer, so a majority vote would be wrong." : "";
+    const vote = e.vote.favorite === "wrong" ? " A wrong answer is the favorite here, so asking again and voting makes things worse."
+      : e.top_is_wrong ? " It is also the most common answer." : "";
     out.push(["Top mistake", clip(worst.text, 22), `${worst.count} of ${plural(e.wrong, "wrong answer")}. ${verdict}${vote}`]);
+  }
+  const vote = e?.vote.curve.at(-1);
+  if (vote?.votes > 1) {
+    out.push([`Vote of ${vote.votes}`, percent(vote.value), `Right this often if you asked ${vote.votes} times and kept the most common answer. One answer is right `
+      + `${percent(e.vote.curve[0].value)} of the time. ${LEVEL} interval ${range(vote.ci)}.`, vote]);
   }
   if (top && !(e?.top_is_wrong && e.wrong_answers[0].key === top.key)) {
     const tied = top.tied > 1 ? ` Tied with ${top.tied - 1} more.` : "";

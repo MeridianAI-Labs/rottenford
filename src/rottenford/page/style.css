@@ -127,6 +127,30 @@ select:hover, input[type="search"]:hover { border-color: var(--rest); }
 .rate-line .whisker { margin: 0; }
 .rate-line > i { position: absolute; top: -5px; width: 2px; height: 22px; margin-left: -1px; background: var(--repeat); opacity: .55; }
 .pair { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0 72px; }
+.votes { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: 48px 72px; margin-top: 24px; }
+.vote-sum { max-width: 52ch; margin-top: 4px; color: var(--muted); }
+.vote-plot { display: grid; grid-template-columns: 36px 1fr; gap: 6px; margin: 22px 0 18px; padding-right: 44px; }
+.vote-plot .axis-y { grid-row: 1; }
+.vote-field { position: relative; height: 260px; border-bottom: 1px solid var(--ink); }
+.vote-field .across { position: absolute; left: 0; right: 0; height: 1px; background: var(--line); }
+.vote-field svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.vote-line { fill: none; stroke: var(--none); stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; opacity: .6; transition: opacity .15s; }
+.vote-line.is-right { stroke: var(--right); }
+.vote-line.is-wrong { stroke: var(--repeat); }
+.vote-line.is-unsettled { stroke-dasharray: 4 4; }
+.vote-line.is-mean { stroke: var(--ink); stroke-width: 3.5; opacity: 1; }
+.is-lit .vote-line { opacity: .12; }
+.is-lit .vote-line.is-near { stroke-width: 3; opacity: 1; }
+.vote-mark { position: absolute; width: 11px; height: 11px; margin: 0 0 -5.5px -5.5px; border-radius: 50%; background: var(--ink); }
+.vote-mark b { position: absolute; bottom: 10px; left: 0; padding: 0 3px; background: var(--bg); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.vote-mark.to b { bottom: -4px; left: 15px; }
+.vote-sizes { position: relative; grid-column: 2; height: 20px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.vote-sizes span { position: absolute; transform: translateX(-50%); }
+.vote-kinds { display: grid; gap: 12px; }
+.vote-kinds dt { font-weight: 600; }
+.vote-kinds dt i { display: inline-block; width: 12px; height: 3px; margin-right: 8px; vertical-align: 4px; }
+.vote-kinds dt .muted { font-weight: 400; }
+.vote-kinds dd { display: flex; flex-wrap: wrap; gap: 2px 14px; padding-left: 20px; }
 .scatter { display: grid; grid-template-columns: 36px 1fr; gap: 6px; margin-top: 18px; }
 .field { position: relative; grid-column: 2; height: 400px; border-left: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
 .field .across { position: absolute; left: 0; right: 0; height: 1px; background: var(--line); }
@@ -281,6 +305,7 @@ details p { max-width: 74ch; margin-top: 8px; font: 400 16px/1.6 var(--serif); }
   .finding, #every { margin-top: 36px; }
   .rate { grid-template-columns: 1fr 48px; gap: 4px 16px; padding: 10px 0; }
   .rate-line { grid-row: 2; grid-column: 1 / -1; }
+  .votes { grid-template-columns: minmax(0, 1fr); }
   .pair, .columns { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .pair section { margin-top: 24px; }
   .dot-label { display: none; }
