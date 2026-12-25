@@ -16,7 +16,7 @@ def pct(x: float) -> str:
         return "<1%"
     if 0.99 < x < 1:
         return ">99%"
-    return f"{100 * x:.0f}%"
+    return f"{int(100 * x + 0.5)}%"  # Halves round up, as in the page.
 
 
 def span(ci: Sequence[float]) -> str:

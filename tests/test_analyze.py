@@ -233,6 +233,7 @@ def test_terminal_summary_mentions_what_matters(make):
 
 def test_percentages_do_not_round_away_the_difference():
     assert [pct(x) for x in (0, 0.004, 0.5, 0.996, 1)] == ["0%", "<1%", "50%", ">99%", "100%"]
+    assert [pct(x) for x in (0.125, 0.375, 0.985)] == ["13%", "38%", "99%"], "the page rounds halves up too"
 
 
 def test_a_wrong_answer_that_contains_the_right_one_is_flagged(make):
