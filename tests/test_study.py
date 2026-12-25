@@ -22,7 +22,15 @@ def test_starter_file_is_valid(tmp_path):
     assert [p.id for p in s.prompts] == ["city", "product"] and s.prompts[1].expect == ("99242",)
     assert s.extractors[0]._read("347 × 286 is easy.\nAnswer: 99242") == "99242"
     assert s.extractors[0]._read("Oslo") == "Oslo"
-    for text in ("**Answer: 99242**", "**Answer:** 99242", "So it is easy. Answer: 99,242", "Sure.\n\nAnswer: 99242."):
+    assert s.extractors[0]._read("Let me think.\n\nOslo\n") == "Oslo"
+    for text in (
+        "**Answer: 99242**",
+        "**Answer:** 99242",
+        "So it is easy. Answer: 99,242",
+        "Sure.\n\nAnswer: 99242.",
+        "Answer: 99242\n\nLet me know if you want the steps.",
+        "Answer: 99,000 at first sight.\nFinal answer:\n99242\n",
+    ):
         assert s.extractors[0](Sample("p", "m", 0, text=text)).key == "99242", text
 
 

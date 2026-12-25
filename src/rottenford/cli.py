@@ -58,8 +58,8 @@ price = {{ input = 0, output = 0 }}   # dollars per million tokens. Copy yours f
 
 [[extract]]
 name = "answer"
-# What follows "Answer:", or the last line when it is not there.
-regex = '(?:.*Answer:\\s*|(?!.*Answer:))(?P<value>\\S.*)$'
+# The rest of the line after the last "Answer:", or the last line when it is not there.
+regex = '(?:(?s:.*)(?i:answer):\\s*|\\A(?!(?s:.*)(?i:answer):)(?s:.*\\n|))(?P<value>\\S.*)'
 normalize = "number"   # compares numbers as numbers, and anything else ignoring case
 """
 
