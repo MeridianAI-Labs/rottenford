@@ -3,6 +3,9 @@
   <img src="docs/images/logo-light.svg" alt="rottenford" width="380">
 </picture>
 
+[![PyPI](https://img.shields.io/pypi/v/rottenford)](https://pypi.org/project/rottenford/)
+[![CI](https://github.com/MeridianAI-Labs/rottenford/actions/workflows/ci.yml/badge.svg)](https://github.com/MeridianAI-Labs/rottenford/actions/workflows/ci.yml)
+
 One answer shows what a language model can say. A hundred answers to the same prompt show what it tends to say.
 
 rottenford sends the same prompts many times, or reads the responses you already have, and answers two questions:
@@ -64,15 +67,15 @@ on in 94% of the samples.
 You need Python 3.11 or newer and [uv](https://docs.astral.sh/uv/).
 
 ```sh
-uv tool install git+https://github.com/MeridianAI-Labs/rottenford
+uv tool install rottenford
 rottenford demo arithmetic    # 3,200 real answers from two Llama 3 models: what goes wrong
 rottenford demo stories       # 1,325 real stories from seven models: what repeats
 ```
 
 Each command prints a summary and writes one HTML file that works offline, in light and dark. Every response
 is a dot in its overview: select one to read it, or save the picture for a paper. No key and no request to
-any model. Without uv, use `pip install` with the same
-address in a virtual environment.
+any model. Without uv, use `pip install rottenford` in a
+virtual environment.
 
 The arithmetic answers come from [Large Language Monkeys](https://arxiv.org/abs/2407.21787) (Brown et al., 2024). The
 stories come from the article "Everyone Wakes Up in Rotterdam" ([Meridian](https://meridianpapers.com), 2026), and the

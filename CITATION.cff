@@ -3,7 +3,7 @@ message: If you use this software, please cite it.
 title: "rottenford: what repeats and what goes wrong across many responses to the same prompt"
 type: software
 version: 0.1.0
-date-released: 2026-12-23
+date-released: 2026-12-25
 license: MIT
 url: https://meridianpapers.com
 repository-code: https://github.com/MeridianAI-Labs/rottenford
