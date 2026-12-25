@@ -106,12 +106,33 @@ def terminal(report: dict[str, Any]) -> str:
             for o in report["overall"]
         ]
         out += table(("model", "answer", "prompts", "mean top share", "mean error rate"), means)
+    out += _votes(report)
     warnings = [f"{name}: {note}" for name, g in zip(names, groups, strict=True) for note in g["notes"]]
     if warnings:
         out += ["", "Check these", *(f"  {w}" for w in warnings[:12])]
         if len(warnings) > 12:
             out.append(f"  and {len(warnings) - 12} more in the report")
     return "\n".join(out)
+
+
+def _votes(report: dict[str, Any]) -> list[str]:
+    """Right answers if only the most common of k responses were kept. One line per model."""
+    name = report["fields"][0]["name"]
+    found = {o["model"]: o["vote"] for o in report["overall"] if o["field"] == name and o["vote"]}
+    for g in report["groups"]:
+        if g["model"] not in found and "errors" in (x := g["fields"][name]):
+            vote = x["errors"]["vote"]
+            found[g["model"]] = {"curve": vote["curve"], "favorites": {vote["favorite"]: 1}}
+    sizes = sorted({c["votes"] for v in found.values() for c in v["curve"]})
+    if len(sizes) < 2:
+        return []
+    rows = []
+    for model, vote in found.items():
+        by_size = {c["votes"]: pct(c["value"]) for c in vote["curve"]}
+        ends = [str(vote["favorites"].get(kind, 0)) for kind in ("right", "wrong", "unsettled")]
+        rows.append((model, *(by_size.get(k, "") for k in sizes), *ends))
+    head = ("model", *(str(k) for k in sizes), "favorite is right", "wrong", "unsettled")
+    return ["", "Right answers when you keep the most common of this many responses", *table(head, rows)]
 
 
 def _first(report: dict[str, Any], group: dict[str, Any]) -> dict[str, Any]:

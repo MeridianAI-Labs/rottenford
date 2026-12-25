@@ -31,6 +31,10 @@ COLUMNS = (
     "error_kind",
     "top_wrong_answer",
     "top_wrong_count",
+    "favorite",
+    "vote_of_5",
+    "vote_of_5_low",
+    "vote_of_5_high",
 )
 
 
@@ -77,4 +81,8 @@ def _row(group: dict[str, Any], name: str, field: dict[str, Any], level: float) 
             row["error_low"], row["error_high"] = rate["ci"]
         if worst := next(iter(errors["wrong_answers"]), None):
             row |= {"top_wrong_answer": worst["text"], "top_wrong_count": worst["count"]}
+        row["favorite"] = errors["vote"]["favorite"]
+        if five := next((c for c in errors["vote"]["curve"] if c["votes"] == 5), None):
+            row["vote_of_5"] = five["value"]
+            row["vote_of_5_low"], row["vote_of_5_high"] = five["ci"]
     return row
