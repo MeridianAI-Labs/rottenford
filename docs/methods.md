@@ -143,8 +143,61 @@ be applied. "Systematic" describes repetition and says nothing about the cause: 
 question looks the same. It also depends on how many wrong answers are possible. With two options, all errors are the
 same error.
 
-When the single most common answer is wrong, the report warns that picking the most common answer would fail. That is a
-statement about this sample.
+## Votes
+
+A common way to spend more on a question is to ask it $k$ times and keep the most common answer (self-consistency). It
+helps when the right answer is the model's favorite, and does harm when a wrong one is. The first extractor's answers and
+the verdicts under "Errors" are enough to tell which, without sending anything else.
+
+**Accuracy of a vote.** The estimate is the share of right winners over every subset of $k$ of the $n$ responses, computed
+exactly and not by drawing subsets. A subset without replacement has the distribution of independent binomials with a
+common rate, given that they add up to $k$. For each number of winning votes $w$, a table over the answers holds the
+chance that $t$ of them have exactly $w$ votes and the rest fewer, and how many of those $t$ are right. Ties are broken at
+random, so a tie of $t$ answers counts as the share of them that is right. This is a U-statistic, unbiased for a vote
+among $k$ new responses.
+
+A response without an answer casts no vote. With one vote, the value is the right answers over *all* responses, so it can
+be below one minus the error rate, which leaves out what was not judged.
+
+**Interval.** $n$ responses hold only $\lfloor n/k \rfloor$ votes that share nothing, and the average over all subsets
+never spreads more than the average of those few (Hoeffding, 1963). The interval is Clopper-Pearson for that many
+outcomes. It is conservative, and wide when $k$ is large: 100 responses are worth five votes of 20. Sizes with fewer
+than five separate votes are not shown. For a prompt set the separate votes add up over prompts, as for error rates.
+
+**The favorite.** As $k$ grows, the vote ends up at the model's most common answer. The report calls it right or wrong when
+the lower modal limit for the most common answer is above the Clopper-Pearson upper limit for the most common answer
+of the other kind. Each limit fails at most $\alpha/2$ of the time, so a favorite is misnamed at most $\alpha$ of the time.
+Otherwise it is unsettled, and so is an answer that a verifier accepted only some of the time.
+
+Output of the same script, 1,000 samples per row:
+
+| True distribution | n | vote of 3 | vote of 5 | vote of 10 | vote of 20 | right | wrong | unsettled |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| right 90%, wrong 10% | 25 | 0.0 / 0.1 | 0.0 / 0.1 |  |  | 99.0 | 0.0 | 1.0 |
+| right 60%, wrong 40% | 25 | 0.0 / 0.4 | 0.0 / 0.2 |  |  | 9.1 | 0.0 | 90.9 |
+| right 50%, wrong 50% | 25 | 0.3 / 0.1 | 0.0 / 0.0 |  |  | 0.5 | 0.6 | 98.9 |
+| right 40%, wrong 60% | 25 | 0.3 / 0.0 | 0.2 / 0.0 |  |  | 0.1 | 8.7 | 91.2 |
+| right 30%, rest rare | 25 | 0.0 / 0.0 | 0.0 / 0.0 |  |  | 3.7 | 0.0 | 96.3 |
+| right 30%, wrong 35, 35% | 25 | 0.4 / 0.0 | 0.0 / 0.0 |  |  | 0.0 | 1.0 | 99.0 |
+| right 10%, rest rare | 25 | 0.0 / 0.0 | 0.2 / 0.0 |  |  | 0.0 | 0.0 | 100.0 |
+| right 90%, wrong 10% | 100 | 0.0 / 0.0 | 0.0 / 0.0 | 0.0 / 0.0 | 0.0 / 0.0 | 100.0 | 0.0 | 0.0 |
+| right 60%, wrong 40% | 100 | 0.6 / 0.4 | 0.0 / 0.4 | 0.0 / 0.0 | 0.0 / 0.0 | 44.1 | 0.0 | 55.9 |
+| right 50%, wrong 50% | 100 | 0.5 / 0.4 | 0.3 / 0.2 | 0.2 / 0.1 | 0.0 / 0.0 | 1.6 | 1.3 | 97.1 |
+| right 40%, wrong 60% | 100 | 0.8 / 0.4 | 0.8 / 0.1 | 0.5 / 0.0 | 0.5 / 0.0 | 0.0 | 46.3 | 53.7 |
+| right 30%, rest rare | 100 | 0.0 / 0.0 | 0.0 / 0.2 | 0.0 / 0.1 | 0.0 / 0.0 | 98.8 | 0.0 | 1.2 |
+| right 30%, wrong 35, 35% | 100 | 0.1 / 0.0 | 0.1 / 0.0 | 0.1 / 0.0 | 0.0 / 0.0 | 0.0 | 3.3 | 96.7 |
+| right 10%, rest rare | 100 | 0.2 / 0.0 | 0.2 / 0.0 | 0.2 / 0.0 | 0.0 / 0.0 | 0.2 | 0.0 | 99.8 |
+| right 90%, wrong 10% | 400 | 0.0 / 0.0 | 0.0 / 0.0 | 0.0 / 0.0 | 0.0 / 0.0 | 100.0 | 0.0 | 0.0 |
+| right 60%, wrong 40% | 400 | 0.3 / 0.9 | 0.2 / 0.7 | 0.0 / 0.5 | 0.0 / 0.5 | 96.2 | 0.0 | 3.8 |
+| right 50%, wrong 50% | 400 | 1.2 / 1.4 | 0.9 / 1.3 | 0.4 / 0.9 | 0.4 / 0.6 | 1.7 | 1.7 | 96.6 |
+| right 40%, wrong 60% | 400 | 0.7 / 0.9 | 0.6 / 0.3 | 0.4 / 0.1 | 0.4 / 0.0 | 0.0 | 97.1 | 2.9 |
+| right 30%, rest rare | 400 | 0.3 / 0.2 | 0.3 / 0.3 | 0.0 / 0.0 | 0.0 / 0.0 | 100.0 | 0.0 | 0.0 |
+| right 30%, wrong 35, 35% | 400 | 0.2 / 0.1 | 0.0 / 0.1 | 0.0 / 0.0 | 0.0 / 0.0 | 0.0 | 12.9 | 87.1 |
+| right 10%, rest rare | 400 | 0.0 / 0.0 | 0.1 / 0.0 | 0.5 / 0.1 | 0.0 / 0.1 | 91.5 | 0.0 | 8.5 |
+
+**When it misleads.** Votes compare text, so equal answers written in two ways split their votes. The curve assumes
+independent responses at the same settings. It says nothing about a vote weighted by a judge, or about picking the best
+of $k$.
 
 ## Patterns
 
@@ -222,6 +275,9 @@ Running the check again until it passes defeats it.
 - Clopper and Pearson (1934), The use of confidence or fiducial limits. Biometrika 26.
 - Hoeffding (1956), On the distribution of the number of successes in independent trials. Annals of Mathematical
   Statistics 27.
+- Hoeffding (1963), Probability inequalities for sums of bounded random variables. JASA 58. Section 5, U-statistics.
+- Wang et al. (2023), [Self-consistency improves chain of thought reasoning in language
+  models](https://arxiv.org/abs/2203.11171). ICLR.
 - Simpson (1949), Measurement of diversity. Nature 163.
 - Good (1953), The population frequencies of species and the estimation of population parameters. Biometrika 40.
 - Hurlbert (1971), The nonconcept of species diversity. Ecology 52. Rarefaction.
