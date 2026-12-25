@@ -14,7 +14,7 @@ rottenford sends the same prompts many times, or reads the responses you already
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/report-dark.png">
-  <img src="docs/images/report-light.png" alt="The report. Two models, 85 and 30 percent wrong. A chart that separates problems with one repeated mistake from problems with many different ones, and a list of the mistakes that repeat most.">
+  <img src="docs/images/report-light.png" alt="The report. Its first line says that when Llama 3 70B is wrong, 79 percent of the time it is the same mistake again. Below, 3,200 responses as dots, grouped by problem and by equal answers: large red masses are one mistake repeated, scattered dots are mistakes that never repeat, and blue is correct.">
 </picture>
 
 ## What an average hides
@@ -54,8 +54,8 @@ rottenford demo arithmetic    # 3,200 real answers from two Llama 3 models: what
 rottenford demo stories       # 1,325 real stories from seven models: what repeats
 ```
 
-Each command prints a summary and writes one HTML file that works offline, in light and dark. Start at its overview and
-select any bar, point or cell to read the responses behind it. No key and no request to
+Each command prints a summary and writes one HTML file that works offline, in light and dark. Every response
+is a dot in its overview: select one to read it, or save the picture for a paper. No key and no request to
 any model. Without uv, use `pip install` with the same
 address in a virtual environment.
 
@@ -270,4 +270,4 @@ prompt set, want a large sample of each, and need to know which answers and whic
 [CONTRIBUTING.md](CONTRIBUTING.md) says where things are and what a new measure needs, [DECISIONS.md](DECISIONS.md) why
 they are this way, and [CITATION.cff](CITATION.cff) how to cite. MIT license. The report carries two fonts, [Hanken
 Grotesk](src/rottenford/page/OFL-hanken-grotesk.txt) and [Literata](src/rottenford/page/OFL-literata.txt), under the
-SIL Open Font License.
+SIL Open Font License, and [D3](src/rottenford/page/LICENSE-d3.txt), under the ISC license.

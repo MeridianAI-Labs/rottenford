@@ -18,7 +18,7 @@ IMAGES = Path(__file__).resolve().parent.parent / "docs/images"
 
 # Picture: report, group to open (prompt and model), section to scroll to, height in pixels.
 PICTURES = {
-    "report": ("arithmetic", None, None, 960),
+    "report": ("arithmetic", None, None, 1180),
     "groups": ("arithmetic", None, "groups", 800),
     "responses": ("arithmetic", ("farm-legs", "Llama-3-70B-Instruct"), None, 960),
     "answers": ("stories", None, "answers", 600),
@@ -31,7 +31,7 @@ def take(theme: str, folder: Path) -> None:
         browser = p.chromium.launch()
         for name, (report, group, section, height) in PICTURES.items():
             size = {"width": 1280, "height": height}
-            page = browser.new_page(viewport=size, color_scheme=theme, device_scale_factor=1.5)
+            page = browser.new_page(viewport=size, color_scheme=theme, device_scale_factor=1.5, reduced_motion="reduce")
             page.goto((folder / f"{report}.html").as_uri())
             if group:
                 page.locator(".cell").first.click()
