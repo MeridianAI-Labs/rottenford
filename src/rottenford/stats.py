@@ -171,6 +171,121 @@ def coverage(counts: Sequence[int]) -> float | None:
     return None if seen == 0 else 1 - sum(1 for c in counts if c == 1) / seen
 
 
+def _binomial_pmf(c: int, q: float, most: int) -> list[float]:
+    """P(Binomial(c, q) = x) for x from 0 to `most`."""
+    log_q, log_miss = math.log(q), math.log1p(-q)
+    whole = math.lgamma(c + 1)
+    return [
+        math.exp(whole - math.lgamma(x + 1) - math.lgamma(c - x + 1) + x * log_q + (c - x) * log_miss)
+        if x <= c
+        else 0.0
+        for x in range(most + 1)
+    ]
+
+
+def vote_accuracy(answers: Sequence[tuple[int, int]], n: int, k: int) -> float:
+    """Chance that the most common of k responses is right, over every subset of k of the n.
+
+    `answers` holds (times seen, times judged right) for each distinct answer. Ties are broken at
+    random. Responses without an answer cast no vote, and a subset without any vote is not right.
+    Unbiased for the accuracy of a vote among k new responses.
+    """
+    if not 1 <= k <= n:
+        raise ValueError(f"cannot take a vote of {k} from {n} responses")
+    if sum(c for c, _ in answers) > n or any(not 0 <= right <= c for c, right in answers):
+        raise ValueError("counts must add up to at most n, with at most as many right as seen")
+    if k == n:
+        top = max((c for c, _ in answers), default=0)
+        tied = [right / c for c, right in answers if c == top and c]
+        return sum(tied) / len(tied) if tied else 0.0
+    # A subset of size k has the distribution of independent binomials given that they add up to k.
+    # Any rate q gives the same answer, and k / n keeps the terms away from underflow.
+    q = k / n
+    kinds = Counter((c, right / c) for c, right in answers if c)
+    total = 0.0
+    for won in range(1, min(k, max((c for c, _ in kinds), default=0)) + 1):
+        able = [(c, right, times) for (c, right), times in kinds.items() if c >= won]
+        most_tied = k // won
+        # chance[t][m]: t answers have exactly `won` votes, the others fewer, m votes used in all.
+        # credit[t][m]: the same, times how many of those t answers are right.
+        chance = [[0.0] * (k + 1) for _ in range(most_tied + 1)]
+        credit = [[0.0] * (k + 1) for _ in range(most_tied + 1)]
+        chance[0][0] = 1.0
+        added = 0
+        for c, right, times in able:
+            if c == won == 1:  # Answers seen once: how many of them get their vote is one binomial.
+                _add_singles(chance, credit, _binomial_pmf(times, q, k), right)
+                added += times
+                continue
+            pmf = _binomial_pmf(c, q, won)
+            for _ in range(times):
+                _add_answer(chance, credit, pmf, right, added)
+                added += 1
+        # Everything that cannot reach `won` votes acts as one large answer that never wins.
+        rest = _binomial_pmf(n - sum(c * times for c, _, times in able), q, k)
+        for t in range(1, most_tied + 1):
+            total += sum(credit[t][m] * rest[k - m] for m in range(t * won, k + 1)) / t
+    return min(1.0, total / _binomial_pmf(n, q, k)[k])
+
+
+def _add_answer(
+    chance: list[list[float]], credit: list[list[float]], pmf: list[float], right: float, added: int
+) -> None:
+    """One more answer, with `pmf[x]` its chance of x votes. The last entry is the winning number."""
+    won, k = len(pmf) - 1, len(chance[0]) - 1
+    for t in range(len(chance) - 1, -1, -1):
+        first = t * won
+        last = min(k, first + max(0, added + 1 - t) * (won - 1))  # Beyond these every entry is zero.
+        new_chance, new_credit = [0.0] * (k + 1), [0.0] * (k + 1)
+        for m in range(first, last + 1):
+            for x in range(min(won - 1, m) + 1):
+                new_chance[m] += pmf[x] * chance[t][m - x]
+                new_credit[m] += pmf[x] * credit[t][m - x]
+            if t:
+                before = chance[t - 1][m - won]
+                new_chance[m] += pmf[won] * before
+                new_credit[m] += pmf[won] * (credit[t - 1][m - won] + right * before)
+        chance[t], credit[t] = new_chance, new_credit
+
+
+def _add_singles(chance: list[list[float]], credit: list[list[float]], pmf: list[float], right: float) -> None:
+    """Many equal answers at once, when one vote is the winning number, so votes used and ties agree."""
+    k = len(chance) - 1
+    old = [chance[t][t] for t in range(k + 1)], [credit[t][t] for t in range(k + 1)]
+    for t in range(k + 1):
+        chance[t][t] = sum(pmf[j] * old[0][t - j] for j in range(t + 1))
+        credit[t][t] = sum(pmf[j] * (old[1][t - j] + j * right * old[0][t - j]) for j in range(t + 1))
+
+
+def vote_interval(value: float, n: int, k: int, level: float = 0.95) -> Interval:
+    """Interval for the accuracy of a vote among k, from n responses.
+
+    n responses contain n // k votes that share nothing. The average over all subsets never varies
+    more than the average of those few (Hoeffding, 1963), so an exact interval for that many yes
+    or no outcomes is conservative. docs/methods.md simulates it.
+    """
+    votes = n // k
+    return exact_interval(min(value * votes, votes), votes, level)
+
+
+def favorite(answers: Sequence[tuple[int, int]], n: int, level: float = 0.95) -> str:
+    """Whether the model's most common answer is "right", "wrong" or "unsettled".
+
+    That answer is where a vote ends up as it grows. Settled when the lower limit for the share of
+    the most common answer is above the upper limit for any answer of the other kind.
+    """
+    if not answers:
+        return "unsettled"
+    top, right = max(answers)
+    if right not in (0, top):
+        return "unsettled"  # A verifier accepted this answer only some of the time.
+    others = [c for c, r in answers if (r < c if right else r > 0)]
+    lowest = modal_interval(top, n, level)[0]
+    return (
+        ("right" if right else "wrong") if lowest > exact_interval(max(others, default=0), n, level)[1] else "unsettled"
+    )
+
+
 def difference(a: float, a_ci: Interval, b: float, b_ci: Interval) -> tuple[float, Interval]:
     """a - b, with an interval built from the two separate intervals (Newcombe / MOVER)."""
     d = a - b

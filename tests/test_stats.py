@@ -2,6 +2,7 @@
 
 import itertools
 import math
+from collections import Counter
 
 import pytest
 from scipy import stats as sp
@@ -245,3 +246,88 @@ def test_counts_input_is_checked():
     for call in (lambda: stats.wilson(5, 4), lambda: stats.agreement([1], 1), lambda: stats.wilson(1, 2, 95)):
         with pytest.raises(ValueError):
             call()
+
+
+def vote_by_hand(answers, n, k):
+    """Every subset of k responses, with ties split evenly."""
+    ballots = [i for i, (c, _) in enumerate(answers) for _ in range(c)]
+    ballots += [None] * (n - len(ballots))
+    total = 0.0
+    subsets = list(itertools.combinations(ballots, k))
+    for subset in subsets:
+        votes = Counter(b for b in subset if b is not None)
+        if votes:
+            tied = [b for b, v in votes.items() if v == max(votes.values())]
+            total += sum(answers[b][1] / answers[b][0] for b in tied) / len(tied)
+    return total / len(subsets)
+
+
+@pytest.mark.parametrize(
+    "answers,n",
+    [
+        ([(5, 5), (4, 0), (1, 0)], 12),  # Two responses gave no answer.
+        ([(3, 0), (3, 3), (3, 0)], 9),
+        ([(1, 1), *[(1, 0)] * 8], 9),
+        ([(6, 2), (3, 0), (2, 2)], 11),  # A verifier accepted the first answer twice in six.
+        ([(8, 0)], 8),
+    ],
+)
+def test_vote_accuracy_against_every_subset(answers, n):
+    for k in range(1, n + 1):
+        assert stats.vote_accuracy(answers, n, k) == pytest.approx(vote_by_hand(answers, n, k)), k
+
+
+def test_one_vote_is_the_share_that_is_right():
+    assert stats.vote_accuracy([(60, 60), (30, 0)], 100, 1) == pytest.approx(0.6)
+    assert stats.vote_accuracy([], 10, 3) == 0
+
+
+def test_vote_accuracy_with_two_answers_is_a_binomial_tail():
+    """From very many responses, a vote among 21 is right when 11 or more of them are."""
+    n = 200_000
+    got = stats.vote_accuracy([(int(0.6 * n), int(0.6 * n)), (int(0.4 * n), 0)], n, 21)
+    assert got == pytest.approx(sp.binom.sf(10, 21, 0.6), abs=1e-4)
+
+
+def test_vote_input_is_checked():
+    for answers, n, k in (([(3, 3)], 3, 4), ([(3, 3)], 3, 0), ([(3, 4)], 5, 2), ([(3, 0), (3, 0)], 5, 2)):
+        with pytest.raises(ValueError):
+            stats.vote_accuracy(answers, n, k)
+
+
+@pytest.mark.parametrize("p,k", [((0.55, 0.45), 5), ((0.4, 0.35, 0.25), 9), ((0.9, 0.1), 3), ((0.3, 0.7), 5)])
+def test_vote_interval_holds(p, k):
+    import numpy as np
+
+    n, runs = 50, 600
+    size = 200_000
+    big = [round(q * size) for q in p]
+    truth = stats.vote_accuracy([(big[0], big[0]), *((c, 0) for c in big[1:])], size, k)
+    missed = 0
+    for counts in np.random.default_rng(7).multinomial(n, p, size=runs):
+        first, *rest = map(int, counts)
+        answers = [(c, r) for c, r in ((first, first), *((c, 0) for c in rest)) if c]
+        lo, hi = stats.vote_interval(stats.vote_accuracy(answers, n, k), n, k)
+        missed += not lo <= truth <= hi
+    assert missed / runs <= 0.05
+
+
+def test_favorite():
+    assert stats.favorite([(80, 80), (20, 0)], 100) == "right"
+    assert stats.favorite([(20, 20), (80, 0)], 100) == "wrong"
+    assert stats.favorite([(52, 52), (48, 0)], 100) == "unsettled"
+    assert stats.favorite([(50, 0), (50, 50)], 100) == "unsettled"
+    assert stats.favorite([(80, 40), (20, 0)], 100) == "unsettled"
+    assert stats.favorite([], 10) == "unsettled"
+    assert stats.favorite([(1, 1)], 1) == "unsettled"
+
+
+@pytest.mark.parametrize("p", [(0.5, 0.5), (0.34, 0.33, 0.33), (0.51, 0.49)])
+def test_favorite_is_rarely_named_wrong(p):
+    import numpy as np
+
+    n, runs, named = 100, 2000, 0
+    draws = np.random.default_rng(11).multinomial(n, p, size=runs)
+    for (first, *rest), times in Counter(tuple(map(int, d)) for d in draws).items():
+        named += times * (stats.favorite([(first, first), *((max(rest), 0),)], n) == "wrong")
+    assert named / runs <= 0.05
