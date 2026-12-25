@@ -212,7 +212,7 @@ def test_cheap_replies_free_the_reservation(tmp_path):
 
 def test_a_timeout_counts_as_possibly_billed(tmp_path):
     out = tmp_path / "r.jsonl"
-    work = plan(study(2, [model(concurrency=1, **PAID)]), out)
+    work = plan(study(2, [model(concurrency=2, **PAID)]), out)
 
     def handler(r):
         raise httpx.ReadTimeout("slow")
