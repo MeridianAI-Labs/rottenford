@@ -6,7 +6,13 @@ uv run pytest -q
 uv run ruff check . && uv run ruff format --check . && uv run mypy
 ```
 
-The tests make no request outside your machine and need no key.
+The tests make no request outside your machine and need no key. The ones that open the report in a browser are skipped
+until you install one:
+
+```sh
+uv run --group browser playwright install chromium
+uv run --group browser pytest -q tests/test_page.py
+```
 
 ## Where things are
 
@@ -34,8 +40,8 @@ simulation, and `tools/build_*.py` rebuild the example data, the logo and the RE
 - **Collection** never retries because of what an answer says, and never sends without a reservation in the budget.
 - **The page** has no build step. `script.js` builds the views, `dots.js` draws the responses as dots, and `d3.min.js` is the
   official D3 7.9.0 file, unchanged. Edit `page/`, run a demo and open the file. Text from a response enters through text
-  nodes only. The tests do not open a browser, so look at both themes and a narrow window, then run
-  `tools/build_pictures.py`.
+  nodes only. The browser tests catch script errors, requests to the network and a page wider than its window. They do
+  not see an ugly one, so look at both themes and a narrow window, then run `tools/build_pictures.py`.
 - **Numbers in the docs** come from a command that a reader can run.
 - Keep dependencies at `httpx`, unless there is a strong reason.
 - Never commit keys or responses that contain personal data.
