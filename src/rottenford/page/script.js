@@ -7,7 +7,9 @@ const FIRST_ROWS = 24;
 const FIRST_ANSWERS = 12;
 const FIRST_RESPONSES = 20;
 const FIRST_PATTERNS = 10;
+const FIRST_DOT_GROUPS = 48;
 const MOST_FINDINGS = 7;
+const SIDE_BY_SIDE = 3; // Up to this many models stand beside each other.
 const VIEWS = { overview: "Overview", responses: "Responses", numbers: "All numbers", method: "Method" };
 
 const manyPrompts = new Set(G.map((g) => g.prompt)).size > 1;
@@ -17,6 +19,9 @@ const state = {
   view: "overview",
   prompt: null, // The prompt in the table of answers by model.
   allPatterns: false,
+  arrangement: "groups", // How the dots stand: "groups" or "rows".
+  allDots: false,
+  picked: null, // The response opened from its dot.
   field: R.fields[0].name,
   group: 0,
   answer: null, // The answer whose responses are shown. NONE + reason for responses without one.
@@ -44,15 +49,19 @@ function h(tag, props, ...children) {
   return node;
 }
 
-function tooltip(node, text) {
+function showTip(content, x, y) {
   const tip = document.getElementById("tip");
-  node.addEventListener("pointermove", (event) => {
-    tip.textContent = typeof text === "function" ? text(event) : text;
-    tip.hidden = !tip.textContent;
-    tip.style.left = `${Math.min(event.clientX + 14, innerWidth - tip.offsetWidth - 8)}px`;
-    tip.style.top = `${event.clientY + 40 > innerHeight ? event.clientY - 40 : event.clientY + 18}px`;
-  });
-  node.addEventListener("pointerleave", () => { tip.hidden = true; });
+  tip.replaceChildren(...[content].flat());
+  tip.hidden = !tip.textContent;
+  tip.style.left = `${Math.max(8, Math.min(x + 14, innerWidth - tip.offsetWidth - 8))}px`;
+  tip.style.top = `${y + 26 + tip.offsetHeight > innerHeight ? y - tip.offsetHeight - 12 : y + 18}px`;
+}
+
+const hideTip = () => { document.getElementById("tip").hidden = true; };
+
+function tooltip(node, text) {
+  node.addEventListener("pointermove", (event) => showTip(typeof text === "function" ? text(event) : text, event.clientX, event.clientY));
+  node.addEventListener("pointerleave", hideTip);
 }
 
 /* An explanation behind a question mark: hover, focus or tap. */
@@ -125,7 +134,8 @@ function answerText(key) {
 }
 
 /* The answers that came back most, one per prompt: wrong ones when there is an answer key.
-   Dividing by n + 4 keeps a handful of matching responses from outranking a large sample. */
+   Dividing by n + 4 keeps a handful of matching responses from outranking a large sample. Without a key there is
+   an interval for the share, and its lower end does the same job. */
 function strongest(limit) {
   const found = new Map();
   const judged = isJudged();
@@ -134,7 +144,7 @@ function strongest(limit) {
     if (judged && !f.errors) return;
     const top = f.errors ? f.errors.wrong_answers[0] : f.answers[0];
     if (!top || top.count < 2) return;
-    const score = top.count / (f.n + 4);
+    const score = f.errors ? top.count / (f.n + 4) : f.top.ci[0];
     if (score > (found.get(g.prompt)?.score ?? 0)) found.set(g.prompt, { score, group: i, answer: top });
   });
   return [...found.values()].sort((a, b) => b.score - a.score).slice(0, limit);
@@ -155,7 +165,7 @@ function shades(g, answer, wrong) {
 const address = () => (state.view === "responses" ? `#responses/${state.group}` : `#${state.view}`);
 
 function select(changes) {
-  Object.assign(state, { pattern: null, shown: FIRST_RESPONSES }, changes);
+  Object.assign(state, { pattern: null, picked: null, shown: FIRST_RESPONSES }, changes);
   const moved = location.hash !== address();
   if (moved) history.pushState(null, "", address());
   draw();
@@ -167,6 +177,15 @@ function selectGroup(index, answer) {
   const judged = field(G[index]).errors;
   const next = answer ?? (judged ? judged.wrong_answers[0]?.key ?? top : top);
   select({ view: "responses", group: index, answer: next, allAnswers: false, allPatterns: false });
+}
+
+/* From a dot to its text. */
+function openResponse(id) {
+  const r = R.responses[id];
+  const { key, missing } = r.answers[state.field];
+  const answer = key ?? NONE + missing;
+  const before = responses(G[r.group]).filter((x) => x.index < r.index && (x.answers[state.field].key ?? NONE + x.answers[state.field].missing) === answer).length;
+  select({ view: "responses", group: r.group, answer, picked: id, allAnswers: false, allPatterns: false, shown: Math.max(FIRST_RESPONSES, before + 5) });
 }
 
 function readAddress() {
@@ -193,57 +212,280 @@ function heading() {
 }
 
 function overview() {
-  return isJudged() ? [modelTiles(), h("div", { class: "pair" }, failures(), mistakes()), groups()]
-    : [habitTiles(), answersByModel(), groups()];
+  return isJudged() ? [finding(), everyResponse(), modelRates(), h("div", { class: "pair" }, failures(), mistakes()), groups()]
+    : [finding(), everyResponse(), answersByModel(), groups()];
 }
 
-/* One tile per model: how often it is wrong, and whether the wrong answers are one mistake or many. */
-function modelTiles() {
-  const names = [...new Set(G.map((g) => g.model))];
-  const tiles = names.map((name) => {
-    const mine = G.filter((g) => g.model === name && field(g).errors);
-    const rate = R.overall.find((o) => o.model === name && o.field === state.field)?.error_rate ?? (mine.length === 1 ? errorRate(mine[0]) : null);
-    if (!mine.length) return null;
-    const sum = (value) => mine.reduce((total, g) => total + value(field(g)), 0);
-    const repeated = sum((f) => (f.errors.wrong_answers[0]?.count > 1 ? f.errors.wrong_answers[0].count : 0));
-    return h("div", { class: "tile" },
-      h("h2", {}, name),
-      h("p", { class: "big" }, rate ? percent(rate.value) : "–", h("span", {}, "wrong")),
-      rate && h("div", { tip: `${LEVEL} interval ${range(rate.ci)}${mine.length > 1 ? `, mean of ${mine.length} prompts` : ""}` }, whisker(rate.value, rate.ci)),
-      stack([
-        ["--right", sum((f) => f.errors.right), "correct"],
-        ["--repeat", repeated, "the most repeated mistake of each prompt"],
-        ["--repeat-soft", sum((f) => f.errors.wrong) - repeated, "other mistakes"],
-        ["hatched", sum((f) => f.n - f.answered), "no answer"],
-      ]));
+const modelNames = () => [...new Set(G.map((g) => g.model))];
+
+/* The wrong answers of one model: all of them, and those that are the most repeated one of their prompt. */
+function modelErrors(name) {
+  const mine = G.filter((g) => g.model === name && field(g).errors);
+  const again = (f) => (f.errors.wrong_answers[0]?.count > 1 ? f.errors.wrong_answers[0].count : 0);
+  return {
+    name,
+    groups: mine,
+    rate: R.overall.find((o) => o.model === name && o.field === state.field)?.error_rate ?? (mine.length === 1 ? errorRate(mine[0]) : null),
+    wrong: d3.sum(mine, (g) => field(g).errors.wrong),
+    repeated: d3.sum(mine, (g) => again(field(g))),
+  };
+}
+
+/* A study that sets most of its comparisons against one group is about that group. */
+function reference() {
+  const bases = R.comparisons.filter((c) => c.field === state.field).map((c) => c.baseline);
+  const [group, times] = d3.greatest(d3.rollups(bases, (list) => list.length, (i) => i), ([, n]) => n) ?? [];
+  if (!(times > 1 && times > bases.length / 2)) return null;
+  const [answer] = field(G[group]).answers;
+  return answer?.count / G[group].n >= 0.5 ? { group, answer } : null;
+}
+
+/* The first thing to know, in one sentence that the numbers below it support. */
+function findingText() {
+  const count = (n) => n.toLocaleString("en");
+  if (!isJudged()) {
+    const best = reference() ?? strongest(1)[0];
+    if (!best) return { text: "No answer came back twice.", evidence: "Every response gave a different one." };
+    const g = G[best.group];
+    return {
+      text: `Asked ${count(g.n)} times, ${g.model} answered “${clip(best.answer.text, 40)}” ${count(best.answer.count)} times.`,
+      evidence: g.text ? `“${clip(g.text, 240)}”` : label(g),
+      quoted: Boolean(g.text),
+      open: () => selectGroup(best.group, best.answer.key),
+    };
+  }
+  const models = modelNames().map(modelErrors).filter((m) => m.groups.length);
+  const share = (m) => m.repeated / m.wrong;
+  const same = models.filter((m) => m.wrong >= 20 && share(m) >= 0.5).sort((a, b) => share(b) - share(a))[0];
+  const evidence = (m) => `${count(m.repeated)} of its ${count(m.wrong)} wrong answers repeat ${m.groups.length > 1 ? "the most common mistake of their prompt" : "one mistake"}.`;
+  if (same) return { text: `When ${same.name} is wrong, ${percent(share(same))} of the time it is the same mistake again.`, evidence: evidence(same) };
+  const worst = models.filter((m) => m.rate).sort((a, b) => b.rate.value - a.rate.value)[0];
+  if (!worst?.wrong) return { text: "No wrong answers.", evidence: `In ${count(R.responses.length)} responses.` };
+  return { text: `${worst.name} is wrong ${percent(worst.rate.value)} of the time.`, evidence: evidence(worst) };
+}
+
+/* Model names are full of hyphens, where a line would break. */
+function unbroken(text) {
+  const name = modelNames().filter((n) => text.includes(n)).sort((a, b) => b.length - a.length)[0];
+  if (!name) return text;
+  const at = text.indexOf(name);
+  return [text.slice(0, at), h("span", { class: "whole" }, name), text.slice(at + name.length)];
+}
+
+function finding() {
+  const { text, evidence, quoted, open } = findingText();
+  return h("div", { class: "finding" },
+    h("p", { class: "headline" }, unbroken(text)),
+    h("p", { class: quoted ? "evidence quoted" : "evidence" }, evidence, open && [" ", h("button", { class: "link", "data-key": "finding", onclick: open }, "Read the answers")]));
+}
+
+/* The dots. Shares are counted on every response, also when a dot stands for several. */
+
+const KIND_TEXT = { right: "Correct", repeat: "Same mistake again", other: "Other mistakes", rest: "Not judged", none: "No answer" };
+let picture = null; // Kept between drawings, so that the dots can travel instead of starting over.
+
+function dotKinds(dots) {
+  const names = isJudged() ? KIND_TEXT : { repeat: "Most common answer", rest: "Other answers", none: "No answer" };
+  const present = new Set(dots.map((d) => d.kind));
+  return Object.entries(names).filter(([kind]) => present.has(kind));
+}
+
+function dotRows(every) {
+  const row = (text, has) => ({
+    text,
+    has,
+    share: (groups) => {
+      const mine = new Set(groups);
+      const here = every.filter((d) => mine.has(d.group));
+      return here.filter(has).length / here.length;
+    },
   });
+  if (isJudged()) return dotKinds(every).map(([kind, text]) => row(text, (d) => d.kind === kind));
+  const counts = d3.rollups(every.filter((d) => d.key !== null), (list) => list.length, (d) => d.key);
+  const common = counts.filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([key]) => key);
+  const kept = new Set(common);
+  return [
+    ...common.map((key) => row(clip(answerText(key), 40), (d) => d.key === key)),
+    row("Other answers", (d) => d.key !== null && !kept.has(d.key)),
+    row("No answer", (d) => d.key === null),
+  ].filter(({ has }) => every.some(has));
+}
+
+function dotLayout({ dots, every }, shown) {
+  const names = modelNames();
+  const judged = isJudged();
+  const split = names.length <= SIDE_BY_SIDE && (judged || manyPrompts);
+  const panels = split ? names.map((model) => ({ model, groups: shown.filter((i) => G[i].model === model) })).filter((p) => p.groups.length) : [{ groups: shown }];
+  const head = judged ? 132 : 48;
+  const rows = dotRows(every);
+  return (width) => (state.arrangement === "rows" ? rowsLayout(dots, width, { panels, rows, head })
+    : clustersLayout(dots, width, { panels, head, cell: split ? 118 : 152, foot: split ? 50 : 72 }));
+}
+
+/* The words under a cluster: whose it is, and its number. */
+function cellText(g) {
+  const f = field(g);
+  const split = modelNames().length <= SIDE_BY_SIDE;
+  const rate = errorRate(g);
+  return {
+    name: manyPrompts ? g.prompt : g.model,
+    model: manyPrompts && !split ? g.model : null,
+    value: f.errors ? (rate ? `${percent(rate.value)} wrong` : "Not judged") : f.top ? `${clip(f.top.text, 14)} ${percent(f.top.share)}` : "No answer",
+  };
+}
+
+function dotLabel(l) {
+  if (l.type === "row") return h("div", { class: "dot-row" }, h("strong", {}, l.text), ` ${percent(l.share)}`);
+  if (l.type === "head") {
+    const { rate, groups: mine } = modelErrors(l.model);
+    return h("div", { class: "dot-head" }, h("h2", {}, l.model), rate && [
+      h("p", { class: "big" }, percent(rate.value), h("span", {}, "wrong")),
+      h("div", { tip: `${LEVEL} interval ${range(rate.ci)}${mine.length > 1 ? `, mean of ${mine.length} prompts` : ""}` }, whisker(rate.value, rate.ci))]);
+  }
+  const { name, model, value } = cellText(G[l.group]);
+  return h("button", { class: "dot-cell", "data-key": `cluster-${l.group}`, onclick: () => selectGroup(l.group) },
+    h("strong", {}, name), model && h("span", {}, model), h("span", {}, value));
+}
+
+/* What the dot under the pointer said. */
+function describeDot(d) {
+  const r = R.responses[d.id];
+  const value = r.answers[state.field];
+  const f = field(G[d.group]);
+  const times = d.key === null ? 0 : f.answers.find((a) => a.key === d.key)?.count ?? 0;
+  const verdict = { right: "Correct", repeat: isJudged() ? "Wrong" : "", other: "Wrong" }[d.kind];
+  return [
+    h("strong", {}, d.key === null ? `No answer: ${value.missing}` : clip(answerText(d.key), 60)),
+    h("span", { class: "tip-line" }, [verdict, times && `${times} of ${f.n} said this`, `${label(G[d.group])}, #${r.index + 1}`].filter(Boolean).join(" · ")),
+    r.text && h("span", { class: "tip-text" }, clip(r.text, 170)),
+  ].filter(Boolean);
+}
+
+function everyResponse() {
+  const all = G.map((_, i) => i).filter((i) => !isJudged() || field(G[i]).errors);
+  const shown = state.allDots ? all : all.slice(0, FIRST_DOT_GROUPS);
+  const key = `${state.field}|${state.allDots}`;
+  if (picture?.key !== key) {
+    const { dots, step, every } = toDots(shown, state.field);
+    const judged = isJudged();
+    picture = {
+      key, dots, step, every,
+      ...dotPicture({
+        dots,
+        layout: dotLayout({ dots, every }, shown),
+        drawLabel: dotLabel,
+        describe: describeDot,
+        // The same answer elsewhere: under a key only the same prompt can share it, without one any prompt can.
+        same: (a, b) => (a.key === null ? a === b : a.key === b.key && (!judged || G[a.group].prompt === G[b.group].prompt)),
+        onpick: (d) => openResponse(d.id),
+        entrance: !picture,
+      }),
+    };
+  }
+  const { dots, step, show } = picture;
+  show(null);
+  let pinned = null;
+  const chips = dotKinds(dots).map(([kind, text]) => {
+    const light = (on) => show(on ? (d) => d.kind === kind : pinned && ((d) => d.kind === pinned));
+    return h("button", {
+      class: "chip", "aria-pressed": "false", "data-kind": kind,
+      onpointerenter: () => light(true), onpointerleave: () => light(false),
+      onclick: (event) => {
+        pinned = pinned === kind ? null : kind;
+        for (const chip of event.currentTarget.parentNode.children) chip.setAttribute("aria-pressed", String(chip.dataset.kind === pinned));
+        light(false);
+      },
+    }, h("i", { class: `chip-${kind}` }), text);
+  });
+  const arrange = (value) => { state.arrangement = value; draw(); picture.rearrange(); };
+  const each = step > 1 ? `One dot stands for ${step} responses.` : "One dot is one response.";
+  return h("section", { id: "every" },
+    h("div", { class: "section-head" },
+      h("div", { class: "chips", role: "group", "aria-label": "Light up" }, chips),
+      h("div", { class: "tools" },
+        h("div", { class: "segmented", role: "group", "aria-label": "Arrange the dots" },
+          [["groups", manyPrompts ? "By prompt" : "By model"], ["rows", isJudged() ? "By outcome" : "By answer"]].map(([value, text]) => h("button", {
+            "aria-pressed": String(state.arrangement === value), "data-key": `arrange-${value}`, onclick: () => arrange(value),
+          }, text))),
+        h("button", { class: "button", "data-key": "save", onclick: savePicture }, "Save picture"))),
+    picture.node,
+    h("p", { class: "caption" }, `${each} `, state.arrangement === "groups" ? "Dots that touch in one disc gave the same answer. " : "", "Select a dot to read it.",
+      all.length > shown.length && [" ", h("button", { class: "link", "data-key": "all-dots", onclick: () => { state.allDots = true; draw(); } }, `Show all ${all.length} groups`)]));
+}
+
+/* The dots as a PNG with their title, labels and key, for a paper or a post. */
+function savePicture() {
+  const [width, margin, ratio] = [1600, 72, 2];
+  const { dots } = picture;
+  const placed = dotLayout(picture, [...new Set(dots.map((d) => d.group))])(width - 2 * margin);
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  const style = getComputedStyle(document.documentElement);
+  const color = (name) => style.getPropertyValue(name).trim();
+  const [sans, serif] = ['"Hanken Grotesk", sans-serif', '"Literata", serif'];
+  const write = (text, x, y, font, paint = "--ink", align = "left") => {
+    [context.font, context.fillStyle, context.textAlign] = [font, color(paint), align];
+    context.fillText(text, x, y);
+  };
+  context.font = `400 52px ${serif}`;
+  const lines = [""];
+  for (const word of findingText().text.split(" ")) {
+    if (context.measureText(`${lines.at(-1)} ${word}`).width > width - 2 * margin - 160) lines.push(word);
+    else lines[lines.length - 1] = `${lines.at(-1)} ${word}`.trim();
+  }
+  const top = margin + 40 + lines.length * 62 + 44;
+  const height = top + placed.height + 76 + margin / 2;
+  [canvas.width, canvas.height] = [width * ratio, height * ratio];
+  context.scale(ratio, ratio);
+  context.fillStyle = color("--bg");
+  context.fillRect(0, 0, width, height);
+  write(R.title, margin, margin + 6, `600 22px ${sans}`, "--muted");
+  lines.forEach((line, i) => write(line, margin, margin + 78 + i * 62, `400 52px ${serif}`));
+  context.save();
+  context.translate(margin, top);
+  paintDots(context, dots, (d) => placed.at.get(d), placed.size, () => true);
+  for (const l of placed.labels) {
+    if (l.type === "row") write(`${l.text}  ${percent(l.share)}`, l.x, l.y + 16, `600 16px ${sans}`);
+    else if (l.type === "head") {
+      const { rate } = modelErrors(l.model);
+      write(l.model, l.x, l.y + 18, `600 20px ${sans}`);
+      if (rate) {
+        write(`${percent(rate.value)} wrong`, l.x, l.y + 72, `700 48px ${sans}`);
+        write(`${LEVEL} interval ${range(rate.ci)}`, l.x, l.y + 100, `400 15px ${sans}`, "--muted");
+      }
+    } else {
+      const { name, model, value } = cellText(G[l.group]);
+      [name, model, value].filter(Boolean).forEach((text, i) => write(text, l.x + l.width / 2, l.y + 20 + i * 19, `${i ? 400 : 600} 14px ${sans}`, i ? "--muted" : "--ink", "center"));
+    }
+  }
+  context.restore();
+  let x = margin;
+  const base = height - margin / 2 - 10;
+  for (const [kind, text] of dotKinds(dots)) {
+    paintDots(context, [{ kind }], () => [x + 7, base - 5], 6, () => true);
+    write(text, x + 22, base, `400 16px ${sans}`, "--muted");
+    x += 22 + context.measureText(text).width + 28;
+  }
+  write(`${picture.step > 1 ? `One dot stands for ${picture.step} responses` : "One dot is one response"}. Made with rottenford`, width - margin, base, `400 16px ${sans}`, "--muted", "right");
+  canvas.toBlob((blob) => {
+    const link = h("a", { href: URL.createObjectURL(blob), download: `${R.title.toLowerCase().replace(/[^\p{L}\d]+/gu, "-")}.png` });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  });
+}
+
+/* With more models than fit beside each other: their error rates on one scale, over the prompts they come from. */
+function modelRates() {
+  const models = modelNames().map(modelErrors).filter((m) => m.rate).sort((a, b) => b.rate.value - a.rate.value);
+  if (models.length <= SIDE_BY_SIDE) return null;
   return h("section", { id: "models" },
-    h("div", { class: "tiles" }, tiles),
-    h("div", { class: "key" }, swatch("--right", "Correct"), swatch("--repeat", "Same mistake again"), swatch("--repeat-soft", "Other mistakes"),
-      G.some((g) => field(g).n > field(g).answered) && h("span", {}, h("i", { class: "hatched" }), "No answer")));
-}
-
-function stack(parts) {
-  const total = parts.reduce((sum, [, n]) => sum + n, 0);
-  return h("span", { class: "bar" }, parts.filter(([, n]) => n > 0).map(([paint, n, what]) => h("i", {
-    class: paint === "hatched" ? paint : null,
-    style: `flex:${n}${paint === "hatched" ? "" : `;background:var(${paint})`}`,
-    tip: `${n.toLocaleString("en")} of ${total.toLocaleString("en")}: ${what}`,
-  })));
-}
-
-/* Without an answer key: the strongest habits. */
-function habitTiles() {
-  const seen = new Set();
-  const list = strongest(Infinity).filter(({ answer }) => !seen.has(answer.key) && seen.add(answer.key)).slice(0, 3);
-  return h("section", { id: "habits" }, h("div", { class: "tiles" }, list.map(({ group, answer }) => {
-    const { top } = field(G[group]);
-    return h("button", { class: "tile", "data-key": `habit-${group}`, onclick: () => selectGroup(group, answer.key) },
-      h("h2", {}, clip(answer.text, 40)),
-      h("p", { class: "big" }, percent(top.share), h("span", {}, `of ${field(G[group]).n}`)),
-      h("div", { tip: `${LEVEL} interval ${range(top.ci)}` }, whisker(top.share, top.ci)),
-      h("p", { class: "meta" }, label(G[group])));
-  })));
+    titled("h2", "Error rate by model", `The point is the mean over prompts and the line its ${LEVEL} interval. Each thin tick is one prompt.`),
+    h("div", { class: "rates" }, models.map((m) => h("div", { class: "rate" },
+      h("span", { class: "name" }, m.name),
+      h("span", { class: "rate-line" },
+        m.groups.length > 1 && m.groups.filter(errorRate).map((g) => h("i", { style: `left:${100 * errorRate(g).value}%`, tip: `${g.prompt}: ${percent(errorRate(g).value)} wrong` })),
+        whisker(m.rate.value, m.rate.ci)),
+      h("span", { class: "end" }, percent(m.rate.value))))));
 }
 
 /* Each group by how often it is wrong and how much of that is a single mistake. */
@@ -254,14 +496,34 @@ function failures() {
   const names = [...new Set(judged.map((x) => x.g.model))];
   const shape = (model) => (names.length > 1 && names.length <= 4 ? `dot shape-${names.indexOf(model)}` : "dot shape-0");
   const labels = place(points);
+  const extra = h("div", { class: "extra", "aria-hidden": "true" });
+  const reveal = (p) => {
+    const [[x0, x1], [y0, y1]] = [p.e.rate.ci, p.e.dominant.ci].map((ci) => ci.map((v) => 100 * v));
+    const others = points.filter((o) => o !== p && o.g.prompt === p.g.prompt);
+    const links = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    for (const o of others) {
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      for (const [name, value] of Object.entries({ x1: p.x, y1: 100 - p.y, x2: o.x, y2: 100 - o.y })) line.setAttribute(name, `${value}%`);
+      links.append(line);
+    }
+    extra.replaceChildren(links, h("i", { style: `left:${x0}%;width:${x1 - x0}%;bottom:${p.y}%;height:1.5px` }), h("i", { style: `bottom:${y0}%;height:${y1 - y0}%;left:${p.x}%;width:1.5px` }));
+    const near = new Set([p, ...others].map((o) => `dot-${o.i}`));
+    for (const dot of extra.parentNode.querySelectorAll(".dot")) dot.classList.toggle("is-dim", !near.has(dot.dataset.key));
+  };
+  const conceal = () => {
+    extra.replaceChildren();
+    for (const dot of extra.parentNode.querySelectorAll(".dot")) dot.classList.remove("is-dim");
+  };
   return h("section", { id: "failures" },
     titled("h2", "One mistake, or many?", "Each point is a prompt and a model. Further right, it is wrong more often. Higher up, more of its wrong "
-      + `answers are the same one. Groups with fewer than ${enough} errors are left out, because their height would be luck.`),
+      + `answers are the same one. Pointing at one shows its intervals and a line to the same prompt in the other models. Groups with fewer than ${enough} errors are left out, because their height would be luck.`),
     points.length === 0 ? h("p", { class: "muted" }, `No group has ${enough} errors.`) : h("div", { class: "scatter" },
       h("span", { class: "axis-top" }, "↑ Always the same mistake"),
       h("div", { class: "field" },
         [25, 50, 75].map((v) => [h("i", { class: "across", style: `bottom:${v}%` }), h("i", { class: "up", style: `left:${v}%` })]),
+        extra,
         points.map((p) => h("button", {
+          onpointerenter: () => reveal(p), onpointerleave: conceal, onfocus: () => reveal(p), onblur: conceal,
           class: shape(p.g.model), style: `left:${p.x}%;bottom:${p.y}%`, "data-key": `dot-${p.i}`, "aria-label": label(p.g),
           tip: `${label(p.g)}: ${percent(p.e.rate.value)} wrong. ${p.e.wrong_answers[0].count} of ${p.e.wrong} mistakes are “${clip(p.e.wrong_answers[0].text, 40)}”`,
           onclick: () => selectGroup(p.i),
@@ -293,7 +555,7 @@ function place(points) {
 function mistakes() {
   const list = strongest(MOST_FINDINGS);
   return h("section", { id: "findings" },
-    titled("h2", "Mistakes that repeat most", "The wrong answer each prompt brings back most, in the model that gave it most. If several models share it, "
+    titled("h2", "The mistakes that repeat most", "The wrong answer each prompt brings back most, in the model that gave it most. If several models share it, "
       + "read the question first: it may be ambiguous, or the answer key may be wrong."),
     list.length === 0 && h("p", { class: "muted" }, "No wrong answer came back twice."),
     list.map(({ group, answer }) => {
@@ -321,6 +583,16 @@ function answersByModel() {
   for (const { g } of columns) for (const a of field(g).answers.slice(0, 20)) best.set(a.key, Math.max(best.get(a.key) ?? 0, a.count / field(g).n));
   const rows = [...best].sort((a, b) => b[1] - a[1]).slice(0, 10).filter(([, top]) => top >= 0.03);
   if (!rows.length) return null;
+  const style = getComputedStyle(document.documentElement);
+  const token = (name) => style.getPropertyValue(name).trim();
+  const heat = d3.interpolateRgb(token("--soft"), token("--repeat"));
+  const light = (paint) => { // Relative luminance, as WCAG defines it.
+    const { r, g, b } = d3.rgb(paint);
+    const [x, y, z] = [r, g, b].map((v) => (v / 255 <= 0.04045 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * x + 0.7152 * y + 0.0722 * z;
+  };
+  const contrast = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+  const ink = (paint) => (contrast(paint, token("--ink")) >= contrast(paint, token("--bg")) ? "var(--ink)" : "var(--bg)");
   return h("section", { id: "answers" },
     h("div", { class: "section-head" },
       titled("h2", prompts.length ? "Who says what" : "Which prompt gets what", "Share of the responses that gave each answer. The ten strongest answers are listed."),
@@ -332,7 +604,7 @@ function answersByModel() {
       h("tbody", {}, rows.map(([key]) => h("tr", {}, h("th", { scope: "row" }, clip(answerText(key), 28)), columns.map(({ g, i }) => {
         const value = share(g, key);
         return h("td", {}, h("button", {
-          style: `background:color-mix(in srgb, var(--repeat) ${Math.round(100 * value)}%, var(--soft));${value > 0.8 ? "color:var(--bg)" : ""}`,
+          style: value ? `background:${heat(value)};color:${ink(heat(value))}` : null,
           class: value ? null : "zero", "data-key": `heat-${i}-${key}`, onclick: () => selectGroup(i, value ? key : null),
         }, value ? percent(value) : "0"));
       })))))));
@@ -392,7 +664,7 @@ const swatch = (paint, text) => h("span", {}, h("i", { style: `background:var(${
 function byModel() {
   const rows = R.overall.filter((o) => o.field === state.field);
   if (!rows.length || !isJudged()) return null;
-  const estimate = (x) => number(x ? [h("strong", {}, percent(x.value)), ` (${range(x.ci)})`] : "–");
+  const estimate = (x) => number(x ? [h("strong", {}, percent(x.value)), ` (${range(x.ci)})`, whisker(x.value, x.ci)] : "–");
   return h("section", { id: "by-model" },
     titled("h2", "By model", "Means over prompts, every prompt weighing the same. The first interval is about these prompts "
       + "only. The second treats them as a random sample of similar prompts, which holds only if they were drawn that way."),
@@ -416,7 +688,7 @@ const KINDS = {
 function everyGroup() {
   const judged = isJudged();
   const size = field(G[0]).distinct.at_common_size.m;
-  const estimate = (x, text) => number(x ? [text && `${clip(text, 16)} `, h("strong", {}, percent(x.value ?? x.share)), ` (${range(x.ci)})`] : "–");
+  const estimate = (x, text) => number(x ? [text && `${clip(text, 16)} `, h("strong", {}, percent(x.value ?? x.share)), ` (${range(x.ci)})`, whisker(x.value ?? x.share, x.ci)] : "–");
   return h("section", { id: "table" },
     titled("h2", "By group", `Parentheses are ${LEVEL} intervals. Effective answers: as varied as this many equally likely answers. `
       + `Distinct in ${size}: different answers expected in ${size} responses, so that groups of different sizes compare.`),
@@ -464,8 +736,15 @@ function distribution(g) {
 }
 
 function whisker(value, [lo, hi]) {
-  return h("span", { class: "whisker", style: "display:block", "aria-hidden": "true" },
+  return h("span", { class: "whisker", "aria-hidden": "true" },
     h("b", { style: `left:${100 * lo}%;width:${100 * (hi - lo)}%` }), h("u", { style: `left:${100 * value}%` }));
+}
+
+/* A difference with its interval, around a line at zero. Gray when the interval includes zero. */
+function gap({ difference, ci: [lo, hi] }) {
+  const at = (v) => 50 + 50 * v;
+  return h("span", { class: `whisker gap${lo <= 0 && hi >= 0 ? " is-open" : ""}`, "aria-hidden": "true" },
+    h("s"), h("b", { style: `left:${at(lo)}%;width:${at(hi) - at(lo)}%` }), h("u", { style: `left:${at(difference)}%` }));
 }
 
 /* Responses of one group */
@@ -484,12 +763,31 @@ function detail() {
         e && e.expect.length > 0 && h("p", { class: "meta" }, "Answer key: ", h("strong", {}, e.expect.join(" or "))),
         (g.notes.length > 0 || reader) && h("ul", { class: "warnings" }, g.notes.map((n) => h("li", {}, n)),
           reader && h("li", {}, `“${state.field}” was read by the model ${reader}. Its mistakes count here as answers.`)),
+        groupDots(),
         h("dl", { class: "stats" }, facts(f).map(([name, value, why, estimate]) => h("div", {},
           h("dt", {}, name, hint(why)), h("dd", {}, value), estimate && h("dd", {}, whisker(estimate.value ?? estimate.share, estimate.ci))))),
         answers(g, f)),
       reading(g, f)),
     patterns(),
   ];
+}
+
+/* The responses of this group as dots, with the chosen answer lit. */
+function groupDots() {
+  const { dots } = toDots([state.group], state.field);
+  const chosen = state.answer?.startsWith(NONE)
+    ? (d) => d.key === null && R.responses[d.id].answers[state.field].missing === state.answer.slice(1) : (d) => d.key === state.answer;
+  const small = dotPicture({
+    dots, describe: describeDot, onpick: (d) => openResponse(d.id), same: (a, b) => (a.key === null ? a === b : a.key === b.key), drawLabel: () => h("span"),
+    layout: (width) => ({ ...clustersLayout(dots, width, { panels: [{ groups: [state.group] }], cell: width, foot: 0, head: 0 }), labels: [] }),
+  });
+  if (!state.pattern && dots.some(chosen)) small.show(chosen);
+  if (state.pattern) {
+    const [from] = G[state.group].responses;
+    const having = new Set(state.pattern.responses.map((i) => from + i));
+    small.show((d) => having.has(d.id));
+  }
+  return h("div", { class: "group-dots" }, small.node);
 }
 
 /* Changes one side of the group and keeps the other when that pair exists. */
@@ -613,7 +911,7 @@ function reading(g, f) {
 function response(r, judged) {
   const value = r.answers[state.field];
   const verdict = r.right === null ? null : r.right ? ["is-right", "correct"] : ["is-wrong", "wrong"];
-  return h("article", { class: "response" },
+  return h("article", { class: r === R.responses[state.picked] ? "response is-picked" : "response" },
     h("header", {}, h("span", {}, `#${r.index + 1}`), judged && verdict && h("span", { class: verdict[0] }, verdict[1]),
       h("span", {}, value.key === null ? `no answer: ${value.missing}` : clip(value.raw, 60))),
     h("p", {}, r.text ? highlighted(r.text, value.raw, judged) : h("em", { class: "muted" }, "(empty)")));
@@ -661,64 +959,46 @@ function patterns() {
 
 function growth() {
   if (isJudged() || G.every((g) => g.n < 5)) return null;
-  const [width, height, left, bottom, right] = [940, 320, 40, 36, 190];
-  const mostResponses = Math.max(...G.map((g) => g.n));
-  const mostAnswers = Math.max(1, ...G.map((g) => field(g).distinct.seen));
-  const step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find((s) => mostAnswers / s <= 5) ?? Math.ceil(mostAnswers / 5);
-  const ceiling = Math.ceil(mostAnswers / step) * step;
-  const x = (n) => left + (width - left - right) * n / mostResponses;
-  const y = (v) => height - bottom - (height - bottom - 12) * v / ceiling;
-  const svg = (tag, props, text) => {
-    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
-    for (const [name, value] of Object.entries(props)) node.setAttribute(name, value);
-    if (text !== undefined) node.textContent = text;
-    return node;
+  const [width, height, left, bottom, right] = [1100, 400, 44, 44, 230];
+  const curve = (g) => field(g).distinct.curve;
+  const x = d3.scaleLinear([0, d3.max(G, (g) => g.n)], [left, width - right]);
+  const y = d3.scaleLinear([0, d3.max(G, (g) => field(g).distinct.seen) || 1], [height - bottom, 14]).nice(5);
+  const svg = d3.create("svg").attr("viewBox", [0, 0, width, height]).attr("role", "img").attr("aria-label", "Distinct answers expected at each sample size");
+  const whole = (scale) => scale.ticks(5).filter(Number.isInteger);
+  svg.append("g").selectAll("line").data(whole(y)).join("line").attr("class", "grid").attr("x1", left).attr("x2", width - right).attr("y1", y).attr("y2", y);
+  svg.append("g").selectAll("text").data(whole(y)).join("text").attr("x", left - 12).attr("y", (v) => y(v) + 4).attr("text-anchor", "end").text(String);
+  svg.append("g").selectAll("text").data(whole(x)).join("text").attr("x", x).attr("y", height - bottom + 22).attr("text-anchor", "middle").text(String);
+  svg.append("text").attr("x", (left + width - right) / 2).attr("y", height - 2).attr("text-anchor", "middle").text("responses");
+  const line = d3.line(([n]) => x(n), ([, v]) => y(v));
+  const lines = svg.append("g").selectAll("path").data(G.filter((g) => curve(g).length)).join("path").attr("class", "growth-line").attr("d", (g) => line(curve(g)));
+  const mark = svg.append("circle").attr("r", 5).attr("class", "growth-mark");
+  const name = svg.append("text").attr("class", "growth-name");
+  const light = (g, [n, v] = curve(g).at(-1)) => {
+    lines.classed("is-lit", (other) => other === g).filter((other) => other === g).raise();
+    mark.attr("cx", x(n)).attr("cy", y(v));
+    const [lastN, lastV] = curve(g).at(-1);
+    name.attr("x", x(lastN) + 12).attr("y", y(lastV) + 4).text(clip(label(g), 32));
   };
-  const plot = svg("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Distinct answers expected at each sample size" });
-  for (let v = 0; v <= ceiling; v += step) {
-    plot.append(svg("line", { x1: left, x2: width - right, y1: y(v), y2: y(v), stroke: "var(--line)" }));
-    plot.append(svg("text", { x: left - 10, y: y(v) + 4, "text-anchor": "end" }, v));
-  }
-  for (let i = 0; i <= 4; i += 1) {
-    const n = Math.round(mostResponses * i / 4);
-    plot.append(svg("text", { x: x(n), y: height - bottom + 20, "text-anchor": "middle" }, n));
-  }
-  plot.append(svg("text", { x: x(mostResponses / 2), y: height, "text-anchor": "middle" }, "responses"));
-  const line = (g, stroke) => svg("path", {
-    d: `M${field(g).distinct.curve.map(([n, v]) => `${x(n).toFixed(1)} ${y(v).toFixed(1)}`).join("L")}`,
-    fill: "none", stroke, "stroke-width": 2, "stroke-linejoin": "round",
-  });
-  const chosen = G[state.group];
-  for (const g of G) if (g !== chosen) plot.append(line(g, "var(--rest)"));
-  plot.append(line(chosen, "var(--repeat)"));
-  const [n, v] = field(chosen).distinct.curve.at(-1) ?? [0, 0];
-  plot.append(svg("circle", { cx: x(n), cy: y(v), r: 5, fill: "var(--repeat)", stroke: "var(--bg)", "stroke-width": 2 }));
-  plot.append(svg("text", { x: x(n) + 12, y: y(v) + 4, style: "fill:var(--ink);font-weight:600" }, clip(label(chosen), 28)));
-  tooltip(plot, (event) => nearestPoint(event, plot, { x, y, width, height }));
+  const rest = curve(G[state.group]).length ? G[state.group] : lines.data()[0];
+  light(rest);
+  const spots = lines.data().flatMap((g) => curve(g).map((point) => ({ g, point })));
+  const finder = d3.Delaunay.from(spots, (s) => x(s.point[0]), (s) => y(s.point[1]));
+  svg.on("pointermove", (event) => {
+    const { g, point } = spots[finder.find(...d3.pointer(event))];
+    light(g, point);
+    showTip([h("strong", {}, `${decimal(point[1])} distinct`), h("span", { class: "tip-line" }, `in ${plural(point[0], "response")} · ${label(g)}`)], event.clientX, event.clientY);
+  }).on("pointerleave", () => { light(rest); hideTip(); });
   return h("section", { id: "growth" },
     titled("h2", "New answers as the sample grows", "Average number of distinct answers in a random subset of each size. Compare groups at the same number of "
       + "responses, never by their totals. A curve still rising means the sample has not seen everything the group can say."),
-    h("div", { class: "plot" }, plot));
-}
-
-function nearestPoint(event, plot, { x, y, width, height }) {
-  const box = plot.getBoundingClientRect();
-  const [px, py] = [(event.clientX - box.left) * width / box.width, (event.clientY - box.top) * height / box.height];
-  let best = { distance: 40, text: "" };
-  for (const g of G) {
-    for (const [n, v] of field(g).distinct.curve) {
-      const distance = Math.hypot(x(n) - px, y(v) - py);
-      if (distance < best.distance) best = { distance, text: `${label(g)}: ${decimal(v)} distinct in ${n}` };
-    }
-  }
-  return best.text;
+    h("div", { class: "plot" }, svg.node()));
 }
 
 function comparisons() {
   const rows = R.comparisons.filter((c) => c.field === state.field);
   if (!rows.length) return null;
   const judged = rows.some((c) => c.error_rate);
-  const change = (c) => number(c ? [h("strong", {}, points(c.difference)), ` (${points(c.ci[0])} to ${points(c.ci[1])})`] : "–");
+  const change = (c) => number(c ? [h("strong", {}, points(c.difference)), ` (${points(c.ci[0])} to ${points(c.ci[1])})`, gap(c)] : "–");
   return h("section", { id: "comparisons" },
     titled("h2", "Differences between groups", `Second group minus first, in percentage points, with a ${LEVEL} interval for each line on its own. The last column `
       + `tests whether both groups answer alike, by permutation, adjusted for the ${rows.length} pairs in this table.`),
@@ -764,6 +1044,8 @@ function draw() {
   }[state.view];
   document.getElementById("app").replaceChildren(heading(), ...[view()].flat(3).filter(Boolean));
   scrollTo(0, scroll);
+  const picked = document.querySelector(".is-picked");
+  if (picked) picked.parentNode.scrollTop = picked.offsetTop;
   if (focused) {
     const node = [...document.querySelectorAll("[data-key]")].find((n) => n.dataset.key === focused);
     node?.focus({ preventScroll: true });
@@ -780,6 +1062,8 @@ function drawTheme() {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem("rottenford-theme", theme); } catch { /* no storage */ }
     drawTheme();
+    draw();
+    picture?.repaint();
   };
   document.getElementById("theme").replaceChildren(...["auto", "light", "dark"].map((theme) => h("button", {
     "aria-pressed": String(theme === now), onclick: () => pick(theme),
@@ -795,3 +1079,4 @@ drawTheme();
 start();
 readAddress();
 addEventListener("popstate", readAddress);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { draw(); picture?.repaint(); });
