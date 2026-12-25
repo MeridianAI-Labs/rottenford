@@ -10,7 +10,7 @@ rottenford sends the same prompts many times, or reads the responses you already
 - **What repeats?** The most common answer, how often two responses match, how many answers there really are, and
   openings, names and phrases that keep coming back without you naming them first.
 - **What goes wrong?** The error rate, whether the errors are one mistake made again and again or a different one each
-  time, and the text behind every one of them.
+  time, whether asking again would help, and the text behind every one of them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/report-dark.png">
@@ -43,6 +43,20 @@ and a comb of thin ones is a new mistake nearly every time.
 A repeated error is not always the model's fault. In `payroll`, 95 of 100 answers from the 70B model give one month's
 payroll where the answer key adds up three months, and the question can be read both ways. The report puts the question
 next to the answers so that you can decide.
+
+## Would asking again help?
+
+Asking several times and keeping the most common answer usually makes a model better. When its favorite answer is wrong,
+it makes the model worse, and more consistent. The report draws one line per problem:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/voting-dark.png">
+  <img src="docs/images/voting-light.png" alt="Accuracy with 1 to 20 votes. Llama 3 70B goes from 70 to 82 percent: thirteen problems climb to 100 and three fall to zero. Llama 3 8B goes from 15 to 17 percent: ten problems fall and six are too close to call.">
+</picture>
+
+These 16 problems were picked because they go wrong. Over all 127 problems in [the benchmark](docs/benchmark.md#does-voting-help),
+20 votes take the 8B model from 77% to 87% and the 70B from 93% to 97%. In 15 and in 4 of them, voting still makes things
+worse. A hundred responses were enough to tell which side a problem is on in 94% of the samples.
 
 ## Try it without a key
 
@@ -145,8 +159,13 @@ rottenford report responses.jsonl --extract 'answer=regex:Answer: (.+)' --json e
 ```
 
 Each value in the prompt field is one question. If two responses to one question have different answer keys, the import
-stops, because they are probably two questions. A JSON log from Inspect needs no field names:
-`rottenford import log.json -o inspect.jsonl --format inspect`.
+stops, because they are probably two questions. An [Inspect](https://inspect.aisi.org.uk) log needs no
+field names, and each epoch becomes a response:
+
+```sh
+rottenford import logs/my-eval.eval -o inspect.jsonl    # before Python 3.14: install rottenford[inspect]
+rottenford report inspect.jsonl --extract 'answer=regex:ANSWER: (.+)'
+```
 
 ### From Python
 
@@ -229,6 +248,7 @@ cannot tell. It named the wrong kind in fewer than 0.05%.
 | Effective answers | How many equally likely answers would be this varied? | Same as above, and each response without an answer counts as a different one |
 | Distinct answers at a common size | How many different answers in m responses? | The raw count always grows with the sample, so only the common size is comparable |
 | Error rate | How many of the judged answers are wrong? | When many responses gave no answer, or the answer key is wrong |
+| Accuracy of a vote | Would the most common of k answers be right? | When equal answers are written in different ways, which splits their votes |
 | Kind of error | Is it one mistake or many? | With few errors. Then it says that it cannot tell |
 
 ## Other tools
@@ -238,7 +258,7 @@ side. Corrections are welcome.
 
 | | Good at | Different from this |
 |---|---|---|
-| [Inspect](https://inspect.aisi.org.uk) | Complete evaluations: agents, tools, sandboxes, scorers, a log viewer. Repeats samples with epochs | Epochs are mostly reduced to one score. No built-in measure of which answers repeat. Its JSON logs can be imported here |
+| [Inspect](https://inspect.aisi.org.uk) | Complete evaluations: agents, tools, sandboxes, scorers, a log viewer. Repeats samples with epochs | Epochs are mostly reduced to one score. No built-in measure of which answers repeat. Its logs can be imported here |
 | [promptfoo](https://www.promptfoo.dev) | Comparing prompts and providers with assertions, in CI | `--repeat` gives a pass rate, not a distribution with uncertainty |
 | [lm-evaluation-harness](https://github.com/EleutherAI/lm-evaluation-harness) | Standard academic benchmarks on many backends | Repeats feed majority voting and similar filters. No report on the repeated answers |
 | [NoveltyBench](https://novelty-bench.github.io) | Judging whether two free-form answers mean the same thing | Compares meaning with a trained classifier, which this tool cannot do. Ten samples per prompt |
