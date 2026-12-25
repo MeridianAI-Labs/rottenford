@@ -10,7 +10,8 @@ project: take any prompt set, or responses already collected, and say which answ
 uncertainty that accounts for picking the winner after seeing the data, and with the raw text one click away.
 
 An Inspect extension was the main alternative. It would inherit a mature runner but reach only Inspect users, and the
-part that matters here is the analysis. Importing Inspect logs keeps that door open.
+part that matters here is the analysis. Reading Inspect's logs keeps that door open. The `.eval` format is a zip with
+Zstandard inside, which Python reads by itself from 3.14 on, so older versions need an optional extra.
 
 ## Name
 
@@ -46,6 +47,13 @@ as one that never does.
 
 **Four kinds of error instead of a score.** Entropy over wrong answers was considered. "Most errors are the same error"
 can be explained to someone in one sentence and checked by reading the texts.
+
+**Votes from every subset, not from drawn ones.** Self-consistency is usually measured by sampling a few votes again and
+again, which adds noise and a seed to a number the data already fix. The exact average takes milliseconds. Its interval
+counts only votes that share no response. It is wide on purpose: 100 responses are little evidence about votes of 20.
+
+**The favorite is right, wrong or unsettled.** The curve invites the reader to believe its last point. What decides
+whether voting helps is which answer is the favorite, and that can be settled with far fewer responses than the curve.
 
 **Split halves for patterns.** Testing every phrase with a correction for thousands of tests answers whether a phrase is
 frequent, which is not in doubt. The problem is that the winners' shares are inflated, and measuring them on other
@@ -119,6 +127,5 @@ not have to wonder which findings are real.
 
 - Judging correctness with a model, and grouping answers by meaning.
 - Batch APIs and the OpenAI Responses API. Batches would be cheaper for large samples.
-- Inspect's binary `.eval` files. JSON logs work, and Inspect converts between them.
 - Conversations with several turns, tools and images.
 - Power analysis before collecting, beyond the hint in `check`.
