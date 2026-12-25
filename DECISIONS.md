@@ -84,12 +84,21 @@ look like a difference between them.
 **One HTML file** with the data, fonts and script inside, no server and no external request, so it can be archived and
 opened years later. The cost is size: it holds every response. Text from models is inserted as text and never as HTML.
 
-**It opens with findings, not with a score.** For each question: the text, the answer that came back most, the answer
-key, and how often every model gave that answer. Two models making the same mistake is a reason to read the question
-again, so they share a row, and a model that never made it is shown with zero.
+**It opens with a finding, not with a score.** One sentence built from the numbers, with the count behind it. Under an
+answer key it is about the model whose errors repeat most, once at least 20 are wrong. Without one it is about the group
+that most comparisons use as their baseline, or else the answer that came back most.
 
-**Type and color carry meaning.** The serif is only for text that people or models wrote: questions and responses. Red
-is the repeated or wrong answer, blue is correct, everything else is gray. The pair was checked for the common kinds of
+**Every response is a dot.** A bar shows a share, and the reader has to trust it. Here the 82 equal answers are 82 dots in
+one mass, mistakes that never repeat are dust, and each dot opens its text. Dots have the same size in every group, so a small
+sample looks small. Above 12,000 responses a dot stands for several, picked at regular steps, and the page says so. The
+labels are real buttons, and the bars and tables hold the same numbers for whoever cannot use the picture.
+
+**D3, inside the file.** Packing thousands of dots, finding the nearest one and moving them is work a known library does
+better. It adds 280 KB to a file that already carries every response. A chart library with ready-made charts was left out
+because none has this one, and a CDN because the file has to open offline years later.
+
+**Type and color carry meaning.** The serif is for text to be read: the finding, questions and responses. Red
+is the repeated or wrong answer, a softer red the other mistakes, blue is correct, everything else is gray. They were checked for the common kinds of
 color blindness on both backgrounds, and right and wrong also differ by symbol and by word.
 
 **Keys come from the environment or a `.env` file.** The tool never writes one, never prints one, and never sends one to
