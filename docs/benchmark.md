@@ -60,8 +60,9 @@ answer is the model's favorite. Accuracy by number of votes, computed from all 1
 | its favorite answer is wrong | 4 | 21.9% | 16.4% | 13.2% | 8.8% | 4.3% | 0.8% |
 
 Voting helps on average, and most of the gain comes with the first five votes. The average hides the problems where a
-wrong answer is the favorite. There, every extra vote buys a worse result and a more unanimous one, which is easy to
-mistake for confidence.
+wrong answer is the favorite. There, votes end up wrong and unanimous, which is easy to mistake for confidence. The way
+down is not always straight: in 3 of the 19, 20 votes still do a little better than one, because a right answer close
+behind the favorite gains first, while the rare answers drop out.
 
 So the useful question about a prompt is which side it is on. How often a small sample tells, in % of samples:
 

@@ -146,8 +146,9 @@ same error.
 ## Votes
 
 A common way to spend more on a question is to ask it $k$ times and keep the most common answer (self-consistency). It
-helps when the right answer is the model's favorite, and does harm when a wrong one is. The first extractor's answers and
-the verdicts under "Errors" are enough to tell which, without sending anything else.
+helps in the end when the right answer is the model's favorite, and does harm when a wrong one is. With few votes a right
+answer close behind the favorite can still gain. The first extractor's answers and the verdicts under "Errors" are
+enough to tell which, without sending anything else.
 
 **Accuracy of a vote.** The estimate is the share of right winners over every subset of $k$ of the $n$ responses, computed
 exactly and not by drawing subsets. A subset without replacement has the distribution of independent binomials with a
@@ -160,8 +161,9 @@ A response without an answer casts no vote. With one vote, the value is the righ
 be below one minus the error rate, which leaves out what was not judged.
 
 **Interval.** $n$ responses hold only $\lfloor n/k \rfloor$ votes that share nothing, and the average over all subsets
-never spreads more than the average of those few (Hoeffding, 1963). The interval is Clopper-Pearson for that many
-outcomes. It is conservative, and wide when $k$ is large: 100 responses are worth five votes of 20. Sizes with fewer
+never has a larger variance than the average of those few (Hoeffding, 1963). The interval is Clopper-Pearson for that many
+outcomes. The variance alone does not prove its coverage, so it was checked by simulation, below, where it missed less
+often than promised. It is wide when $k$ is large: 100 responses are worth five votes of 20. Sizes with fewer
 than five separate votes are not shown. For a prompt set the separate votes add up over prompts, as for error rates.
 
 **The favorite.** As $k$ grows, the vote ends up at the model's most common answer. The report calls it right or wrong when

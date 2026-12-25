@@ -556,8 +556,8 @@ function place(points) {
 
 /* Right answers if only the most common of k responses were kept: one thin line per prompt, the mean on top. */
 const FAVORITES = {
-  right: { text: "Right favorite", more: "More answers help", paint: "--right" },
-  wrong: { text: "Wrong favorite", more: "More answers hurt", paint: "--repeat" },
+  right: { text: "Right favorite", more: "Votes end up right", paint: "--right" },
+  wrong: { text: "Wrong favorite", more: "Votes end up wrong", paint: "--repeat" },
   unsettled: { text: "Unsettled", more: "Too close to call", paint: "--none" },
 };
 
@@ -617,7 +617,7 @@ function voting() {
   };
   return h("section", { id: "voting" },
     titled("h2", "Would asking again help?", "Ask k times and keep the most common answer: how often would it be right? Computed from every subset of k of these responses, with ties "
-      + "broken at random. Each thin line is a prompt and the thick one is their mean. A vote ends up at the model’s favorite answer, so it helps only where that answer is right."),
+      + "broken at random. Each thin line is a prompt and the thick one is their mean. With enough votes the model’s favorite answer always wins, so asking again pays off in the end only where that answer is right."),
     h("div", { class: "votes", style: `--columns:${Math.min(models.length, SIDE_BY_SIDE)}` }, models.map(panel)));
 }
 
@@ -901,7 +901,7 @@ function facts(f) {
       scattered: "No single error makes up a fifth of them.",
       unsettled: `It makes up ${range(e.dominant.ci)} of all errors, which leaves the kind of error open.`,
     }[e.kind];
-    const vote = e.vote.favorite === "wrong" ? " A wrong answer is the favorite here, so asking again and voting makes things worse."
+    const vote = e.vote.favorite === "wrong" ? " A wrong answer is the favorite here, so with enough votes it always wins."
       : e.top_is_wrong ? " It is also the most common answer." : "";
     out.push(["Top mistake", clip(worst.text, 22), `${worst.count} of ${plural(e.wrong, "wrong answer")}. ${verdict}${vote}`]);
   }

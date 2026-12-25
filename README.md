@@ -47,16 +47,17 @@ next to the answers so that you can decide.
 ## Would asking again help?
 
 Asking several times and keeping the most common answer usually makes a model better. When its favorite answer is wrong,
-it makes the model worse, and more consistent. The report draws one line per problem:
+enough votes make it wrong every time, and more consistent. The report draws one line per problem:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/voting-dark.png">
-  <img src="docs/images/voting-light.png" alt="Accuracy with 1 to 20 votes. Llama 3 70B goes from 70 to 82 percent: thirteen problems climb to 100 and three fall to zero. Llama 3 8B goes from 15 to 17 percent: ten problems fall and six are too close to call.">
+  <img src="docs/images/voting-light.png" alt="Accuracy with 1 to 20 votes. Llama 3 70B goes from 70 to 82 percent: thirteen problems climb towards 100 and three end near zero. Llama 3 8B goes from 15 to 17 percent: ten problems end near zero and six are too close to call.">
 </picture>
 
 These 16 problems were picked because they go wrong. Over all 127 problems in [the benchmark](docs/benchmark.md#does-voting-help),
-20 votes take the 8B model from 77% to 87% and the 70B from 93% to 97%. In 15 and in 4 of them, voting still makes things
-worse. A hundred responses were enough to tell which side a problem is on in 94% of the samples.
+20 votes take the 8B model from 77% to 87% and the 70B from 93% to 97%. In 15 and in 4 of them the favorite answer is
+wrong, and 20 votes do worse than one in 16 of those 19. A hundred responses were enough to tell which side a problem is
+on in 94% of the samples.
 
 ## Try it without a key
 
@@ -277,7 +278,7 @@ prompt set, want a large sample of each, and need to know which answers and whic
 - **One configuration at a time.** Results describe a prompt, a model, its parameters and a date. A model behind an API
   can change. The report shows the model name the API returned.
 - **Not every interval is proved.** The ones for the most common answer and for error rates are, for one group. The ones
-  for matching responses and for differences were checked by simulation. [Methods](docs/methods.md) says which is which.
+  for matching responses, for votes and for differences were checked by simulation. [Methods](docs/methods.md) says which is which.
 - **Patterns are about wording,** with word lists for English, Portuguese, Spanish, French and German. Languages written
   without spaces are not split into words.
 - **Collection was tried on one real API.** On December 23, 2026 it collected 540 replies from two OpenAI models for 7 cents,

@@ -53,7 +53,7 @@ again, which adds noise and a seed to a number the data already fix. The exact a
 counts only votes that share no response. It is wide on purpose: 100 responses are little evidence about votes of 20.
 
 **The favorite is right, wrong or unsettled.** The curve invites the reader to believe its last point. What decides
-whether voting helps is which answer is the favorite, and that can be settled with far fewer responses than the curve.
+where voting ends up is which answer is the favorite, and that can be settled with far fewer responses than the curve.
 
 **Split halves for patterns.** Testing every phrase with a correction for thousands of tests answers whether a phrase is
 frequent, which is not in doubt. The problem is that the winners' shares are inflated, and measuring them on other
